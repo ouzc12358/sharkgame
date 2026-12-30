@@ -88,9 +88,8 @@ const LearningModeBase: React.FC<LearningModeBaseProps> = ({
             {items.map((item) => {
               const done = Boolean(progress[item.char]);
               return (
-                <button
+                <div
                   key={item.char}
-                  onClick={() => onStartItem(item)}
                   className={`relative rounded-2xl aspect-square p-3 shadow-[0_6px_0_rgba(0,0,0,0.12)] active:translate-y-1 active:shadow-none ${
                     done ? 'bg-sand ring-4 ring-yellow-400' : 'bg-white'
                   }`}
@@ -104,9 +103,11 @@ const LearningModeBase: React.FC<LearningModeBaseProps> = ({
                   >
                     🔊
                   </button>
+                  <button className="w-full h-full" onClick={() => onStartItem(item)}>
                   <p className="text-5xl font-black text-ocean-900 mt-2">{item.char}</p>
                   {done && <p className="text-lg mt-1">🦈</p>}
-                </button>
+                  </button>
+                </div>
               );
             })}
           </div>

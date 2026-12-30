@@ -112,3 +112,29 @@ export const missionTypeToCategory = (type: MissionItem['type']): LearningCatego
   if (type === 'shape') return 'shapes';
   return 'letters';
 };
+
+// Match the raw motion, not the magnetically corrected display stroke.
+export function followsStroke(input: Point[], guide: Point[], scale: number, tolerance: number) {
+  if (!input.length || !guide.length) return false;
+  const length = (points: Point[]) => points.reduce((n,p,i) => i ? n + dist(p,points[i-1]) : 0, 0);
+  const span = length(guide);
+  const travel = length(input);
+  const radius = scale * tolerance;
+  if (dist(input[0], guide[0]) > radius || dist(input.at(-1)!, guide.at(-1)!) > radius) return false;
+  if (span <= 2 * scale) return travel < 2 * radius;
+  if (travel < span * .7 || travel > span * 1.85 + radius) return false;
+  // Compare at equal fractions of distance so speed and event frequency don't matter.
+  let i = 1, covered = 0, misses = 0;
+  for (let j = 0; j < guide.length; j++) {
+    const target = travel * j / (guide.length - 1);
+    while (i < input.length - 1 && covered + dist(input[i-1],input[i]) < target) {
+      covered += dist(input[i-1],input[i++]);
+    }
+    const a = input[i-1], b = input[i];
+    const t = (target - covered) / (dist(a,b) || 1);
+    const gap = dist(guide[j], {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t});
+    if (gap > radius * 1.6) return false;
+    if (gap > radius) misses++;
+  }
+  return misses < guide.length * .12;
+}

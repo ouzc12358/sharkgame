@@ -388,7 +388,7 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
           setIsChallengeStarted(false);
         }}
         onComplete={() => {
-          const minutesDelta = Math.max(1 / 6, (Date.now() - challengeStartRef.current) / 60000);
+          const minutesDelta = Math.min(5, (Date.now() - challengeStartRef.current) / 60000);
           onChallengeComplete(pendingChallenge.item, pendingChallenge.category, minutesDelta);
           const completionMessage = getDressupCompletionMessage(pendingChallenge, sharkConfig, optionLookup);
           applyActionRef.current?.();
@@ -407,7 +407,6 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
         difficultyMode="guide"
         theme={theme}
         themeUpgradeLevel={themeUpgradeLevel}
-        successPreset="easy"
         skipDemo
       />
     );

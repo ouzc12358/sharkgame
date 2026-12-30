@@ -170,7 +170,7 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
           }}
           onComplete={() => {
             const now = Date.now();
-            const minutesDelta = Math.max(1 / 6, (now - traceStartRef.current) / 60000);
+            const minutesDelta = Math.min(5, (now - traceStartRef.current) / 60000);
             onCompleteChallenge(activeMissionItem, activeItem, category, minutesDelta);
             setActiveMissionItem(null);
             setActiveItem(null);
@@ -199,7 +199,6 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
           difficultyMode="guide"
           theme={theme}
           themeUpgradeLevel={themeUpgradeLevel}
-          successPreset="easy"
           skipDemo
         />
 

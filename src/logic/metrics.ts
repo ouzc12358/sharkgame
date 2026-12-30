@@ -7,12 +7,15 @@ export interface TraceMetricScores {
 }
 
 export interface TraceMetricLevels {
+  fluent?: number;
   follow: 1 | 2 | 3 | 4 | 5;
   smoothness: 1 | 2 | 3 | 4 | 5;
   continuity: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface TraceAttempt {
+  retries?: number;
+  helped?: boolean;
   at: number;
   scores: TraceMetricScores;
   levels: TraceMetricLevels;
@@ -184,6 +187,7 @@ export const getDisplayLevels = (store: TraceMetricsStore, itemKey: string): Tra
   );
   const count = attempts.length;
   return {
+    fluent: attempts.slice(-5).filter(a => a.retries === 0 && !a.helped).length,
     follow: Math.max(1, Math.min(5, Math.round(totals.follow / count))) as 1 | 2 | 3 | 4 | 5,
     smoothness: Math.max(1, Math.min(5, Math.round(totals.smoothness / count))) as 1 | 2 | 3 | 4 | 5,
     continuity: Math.max(1, Math.min(5, Math.round(totals.continuity / count))) as 1 | 2 | 3 | 4 | 5,

@@ -167,7 +167,7 @@ const HanziWritingMode: React.FC<LearningModeProps> = ({
         category={CATEGORY}
         onBack={() => setCurrentItem(null)}
         onComplete={() => {
-          const minutesDelta = Math.max(1 / 6, (Date.now() - traceStartRef.current) / 60000);
+          const minutesDelta = Math.min(5, (Date.now() - traceStartRef.current) / 60000);
           onRequestComplete(currentItem, CATEGORY, minutesDelta);
           setCurrentItem(null);
         }}

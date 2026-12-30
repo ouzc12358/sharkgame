@@ -44,7 +44,7 @@ const LettersMode: React.FC<LearningModeProps> = ({
         onBack={() => setCurrentItem(null)}
         onComplete={() => {
           const now = Date.now();
-          const minutesDelta = Math.max(1 / 6, (now - traceStartRef.current) / 60000);
+          const minutesDelta = Math.min(5, (now - traceStartRef.current) / 60000);
           onRequestComplete(currentItem, CATEGORY, minutesDelta);
           setCurrentItem(null);
         }}

@@ -11,7 +11,7 @@ import {
   TraceMetricLevels,
   computeTraceMetrics,
 } from '../../logic/metrics';
-import { dist, getPathPoints, getStrokeGuides, LearningCategory, splitPathStrokes } from '../../logic/tracing';
+import { followsStroke, dist, getPathPoints, getStrokeGuides, LearningCategory, splitPathStrokes } from '../../logic/tracing';
 import { parseViewBox } from '../../logic/viewBox';
 import { playSound, speak, speakItemPrimary, speakLetterThenWord } from '../../logic/audio';
 import FriendlyShark from '../../components/FriendlyShark';
@@ -21,11 +21,11 @@ import { pickAnyEncouragement } from '../../data/encouragement';
 
 const DIFFICULTY_CONFIG: Record<
   DifficultyMode,
-  { snapDistance: number; returnDistance: number; successCoverage: number; successFollow: number }
+  { snapDistance: number; returnDistance: number }
 > = {
-  guide: { snapDistance: 12, returnDistance: 18, successCoverage: 0.82, successFollow: 0.24 },
-  practice: { snapDistance: 8, returnDistance: 14, successCoverage: 0.86, successFollow: 0.31 },
-  challenge: { snapDistance: 4, returnDistance: 10, successCoverage: 0.9, successFollow: 0.38 },
+  guide: { snapDistance: 12, returnDistance: 18},
+  practice: { snapDistance: 8, returnDistance: 14},
+  challenge: { snapDistance: 4, returnDistance: 10},
 };
 
 const ProgressIcons: React.FC<{ levels: TraceMetricLevels }> = ({ levels }) => {
@@ -71,7 +71,6 @@ interface TracePracticeViewProps {
   difficultyMode: DifficultyMode;
   theme: SharkTheme;
   themeUpgradeLevel: number;
-  successPreset?: 'normal' | 'easy';
   skipDemo?: boolean;
   allowStickerCustomization?: boolean;
 }
@@ -92,10 +91,9 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
   onUpdateImage,
   progressLevels,
   onAttemptAnalyzed,
-  difficultyMode,
+  difficultyMode: requestedMode,
   theme,
   themeUpgradeLevel,
-  successPreset = 'normal',
   skipDemo = false,
   allowStickerCustomization = true,
 }) => {
@@ -122,10 +120,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     () => (item.strokeGuides && item.strokeGuides.length > 0 ? item.strokeGuides : computedGuides),
     [item.strokeGuides, computedGuides]
   );
-  const expectedStrokeCount = Math.max(
-    1,
-    item.strokeCountHint || item.strokeGuides?.length || strokePathPoints.length || guides.length
-  );
+  const expectedStrokeCount = strokePathPoints.length;
   const orderedGuides = guides.slice(0, expectedStrokeCount);
   const activeStrokeIndex = Math.min(strokes.length, expectedStrokeCount - 1);
   const activeGuidePoints =
@@ -138,25 +133,18 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
   const traceStrokeWidth = Math.max(5, 12 * unitScale);
   const guideStrokeWidth = Math.max(4, 10 * unitScale);
   const guideBubbleRadius = Math.max(3, 4 * unitScale);
+  const raw = useRef<Point[]>([]);
+  const finish = useRef<number | null>(null);
+  const [retries, retry] = useState(0);
+  const [helped, help] = useState(false);
+  const fluent = progressLevels.fluent || 0;
+  const difficultyMode = helped ? 'guide' : requestedMode !== 'guide' ? requestedMode :
+    fluent >= 4 ? 'challenge' : fluent >= 2 ? 'practice' : 'guide';
   const difficultyConfig = DIFFICULTY_CONFIG[difficultyMode];
   const scaledDifficulty = {
     snapDistance: difficultyConfig.snapDistance * unitScale,
     returnDistance: difficultyConfig.returnDistance * unitScale,
   };
-  const successConfig =
-    successPreset === 'easy'
-      ? {
-          minPoints: 10,
-          coverageThreshold: 9,
-          successCoverage: Math.max(0.42, difficultyConfig.successCoverage - 0.35),
-          successFollow: Math.max(0.1, difficultyConfig.successFollow - 0.12),
-        }
-      : {
-          minPoints: 10,
-          coverageThreshold: 7,
-          successCoverage: difficultyConfig.successCoverage,
-          successFollow: difficultyConfig.successFollow,
-      };
   const isLandscape = viewport.width > viewport.height;
   const traceBoxSize = useMemo(() => {
     const byHeight = viewport.height * (isLandscape ? 0.3 : 0.34);
@@ -194,7 +182,8 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     setNextGuideIndex(0);
     setReturnBubble(null);
     setHelperMessage(isShapeChallenge ? '从第1笔开始画线' : '从第1笔起点开始写');
-    setIsDemonstrating(!skipDemo);
+    retry(0); help(false);
+    setIsDemonstrating(!skipDemo && !fluent);
     
     let wordTimer: number | null = null;
     if (isLetterChallenge) {
@@ -213,33 +202,24 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     }
 
     return () => {
+      if (finish.current !== null) window.clearTimeout(finish.current);
+      finish.current = null;
       if (timer !== null) window.clearTimeout(timer);
       if (wordTimer !== null) window.clearTimeout(wordTimer);
     };
-  }, [item, isShapeChallenge, isLetterChallenge, skipDemo, spokenCue, cueIsEnglish]);
+  }, [item, isShapeChallenge, isLetterChallenge, skipDemo]);
 
   const handleReplay = () => {
     activePointerIdRef.current = null;
     isDragging.current = false;
-    setStrokes([]);
+    if (finish.current !== null) return;
+    help(true);
     setCurrentStroke([]);
     setNextGuideIndex(0);
     setReturnBubble(null);
-    setHelperMessage(isShapeChallenge ? '从第1笔开始画线' : '再试一次，从第1笔开始');
-    setIsDemonstrating(!skipDemo);
-    if (isLetterChallenge) {
-      speakLetterWithCue();
-    } else {
-      speakItemPrimary(item);
-      window.setTimeout(() => {
-        speak(spokenCue || item.word, cueIsEnglish ? 'en-US' : 'zh-CN', 0.54);
-      }, skipDemo ? 260 : 980);
-    }
-    if (!skipDemo) {
-      window.setTimeout(() => {
-        setIsDemonstrating(false);
-      }, 3000);
-    }
+    setHelperMessage('跟着蓝泡泡，接着这一笔');
+    setIsDemonstrating(false);
+    speak('我来带路，跟着蓝泡泡走');
   };
 
   const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
@@ -275,7 +255,8 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
   };
 
   const handleStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (isDemonstrating) return;
+    if (finish.current !== null) return;
+    setIsDemonstrating(false);
     if (activePointerIdRef.current !== null) return;
     if (e.pointerType === 'touch' && !e.isPrimary) return;
     if (!hasValidPath) {
@@ -288,6 +269,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     isDragging.current = true;
     playSound('start');
     const rawPoint = getCanvasPoint(e);
+    raw.current = [rawPoint];
     const nearest = findNearestPathPoint(rawPoint, activeGuidePoints);
     if (nearest.distance <= scaledDifficulty.snapDistance) {
       setNextGuideIndex((prev) => Math.max(prev, nearest.index));
@@ -307,6 +289,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     e.preventDefault();
     const rawPoint = getCanvasPoint(e);
     const nearest = findNearestPathPoint(rawPoint, activeGuidePoints);
+    raw.current.push(rawPoint);
     let drawPoint = rawPoint;
 
     if (nearest.distance <= scaledDifficulty.snapDistance) {
@@ -333,136 +316,41 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     }
     activePointerIdRef.current = null;
     isDragging.current = false;
-    if (currentStroke.length < 2) {
-      setCurrentStroke([]);
-      setHelperMessage(`第${Math.min(expectedStrokeCount, strokes.length + 1)}笔再写长一点`);
-      return;
-    }
-    const newStrokes = [...strokes, currentStroke];
-    setStrokes(newStrokes);
+    const points = [...raw.current, getCanvasPoint(e)];
     setCurrentStroke([]);
     setNextGuideIndex(0);
-    checkSuccess(newStrokes);
+    setReturnBubble(null);
+    const tolerance = difficultyMode === 'guide' ? 12 : difficultyMode === 'practice' ? 10 : 8;
+    if (!followsStroke(points, activeGuidePoints, unitScale, tolerance)) {
+      retry(n => n + 1);
+      if (retries >= 1) help(true);
+      setGuideFlash(true);
+      setHelperMessage(strokes.length ? '前面的留着，只试这一笔' : '从蓝泡泡出发，慢慢画到头');
+      if (retries === 1) speak('一起试试，跟着蓝泡泡走');
+      playSound('guide');
+      return;
+    }
+    setGuideFlash(false);
+    const done = [...strokes, points];
+    setStrokes(done);
+    if (done.length < expectedStrokeCount) {
+      setHelperMessage('这一笔留好了，找找下一个泡泡');
+      return;
+    }
+    finish.current = window.setTimeout(onComplete, 450);
+    const {scores, levels} = computeTraceMetrics(done, pathPoints);
+    onAttemptAnalyzed({ at: Date.now(), scores, levels, retries, helped });
+    playSound('end');
+    setHelperMessage(pickAnyEncouragement());
   };
 
   const handleCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerId !== activePointerIdRef.current) return;
+    if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
     isDragging.current = false;
     setCurrentStroke([]);
+    setNextGuideIndex(0);
     setReturnBubble(null);
-    setHelperMessage('小手准备好，再从蓝色起点开始');
-  };
-
-  const checkSuccess = (currentStrokes: Point[][]) => {
-    if (!hasValidPath) {
-      setHelperMessage('这条线今天打盹啦，返回换一个试试');
-      return;
-    }
-    const allUserPoints = currentStrokes.flat();
-    const drawnStrokeCount = currentStrokes.filter((stroke) => stroke.length > 1).length;
-
-    if (allUserPoints.length < successConfig.minPoints) {
-      playSound('guide');
-      setGuideFlash(true);
-      window.setTimeout(() => setGuideFlash(false), 380);
-      setHelperMessage('还差一点点，再写一笔就完成啦');
-      speak('还差一点点，再写一笔', 'zh-CN', 0.6);
-      return;
-    }
-
-    if (drawnStrokeCount < expectedStrokeCount) {
-      const nextStroke = Math.min(expectedStrokeCount, drawnStrokeCount + 1);
-      setHelperMessage(`继续第${nextStroke}笔（共${expectedStrokeCount}笔）`);
-      setReturnBubble(null);
-      return;
-    }
-
-    const metrics = computeTraceMetrics(currentStrokes, pathPoints);
-    const attempt: TraceAttempt = {
-      at: Date.now(),
-      scores: metrics.scores,
-      levels: metrics.levels,
-    };
-    onAttemptAnalyzed(attempt);
-
-    let coveredCount = 0;
-    const coverageThreshold = successConfig.coverageThreshold * unitScale;
-
-    for (const targetP of pathPoints) {
-      let isCovered = false;
-      for (const point of allUserPoints) {
-        if (dist(point, targetP) < coverageThreshold) {
-          isCovered = true;
-          break;
-        }
-      }
-      if (isCovered) coveredCount++;
-    }
-
-    const coverage = coveredCount / pathPoints.length;
-    let minIndex = pathPoints.length;
-    let maxIndex = 0;
-    for (const point of allUserPoints) {
-      const nearest = findNearestPathPoint(point, pathPoints);
-      minIndex = Math.min(minIndex, nearest.index);
-      maxIndex = Math.max(maxIndex, nearest.index);
-    }
-    const pathSpan = Math.max(1, pathPoints.length - 1);
-    const progressRatio = (maxIndex - minIndex) / pathSpan;
-    const startsNearStart = minIndex <= pathPoints.length * 0.2;
-    const reachesPathTail = maxIndex >= pathPoints.length * 0.86;
-
-    const guideStartTolerance = Math.max(8, 16 * unitScale);
-    const orderedStartOk =
-      orderedGuides.length === expectedStrokeCount
-        ? currentStrokes.slice(0, expectedStrokeCount).every((stroke, index) => {
-            if (!stroke[0]) return false;
-            return dist(stroke[0], orderedGuides[index]) <= guideStartTolerance;
-          })
-        : true;
-
-    const isSuccess =
-      coverage > successConfig.successCoverage &&
-      metrics.scores.follow > successConfig.successFollow &&
-      progressRatio > 0.7 &&
-      startsNearStart &&
-      reachesPathTail &&
-      orderedStartOk;
-
-    if (isSuccess) {
-      playSound('end');
-      setHelperMessage(pickAnyEncouragement());
-      setReturnBubble(null);
-      window.setTimeout(onComplete, 450);
-      return;
-    }
-
-    playSound('guide');
-    setGuideFlash(true);
-    window.setTimeout(() => setGuideFlash(false), 550);
-    // Failed attempts should reset so wrong traces do not accumulate into a later pass.
-    window.setTimeout(() => {
-      setStrokes([]);
-      setCurrentStroke([]);
-      setNextGuideIndex(0);
-      setReturnBubble(null);
-    }, 280);
-    if (!orderedStartOk) {
-      setHelperMessage(`按 ${Array.from({ length: expectedStrokeCount }, (_, i) => i + 1).join('-')} 号顺序再来一次`);
-      speak('按气泡顺序一笔一划来，我们再试一次', 'zh-CN', 0.58);
-      return;
-    }
-    if (difficultyMode === 'challenge') {
-      setHelperMessage('很棒的尝试，已清空，按右上角↺可再来一次');
-      speak('很棒的尝试，已经清空，我们再来一次', 'zh-CN', 0.6);
-    } else if (coverage > 0.72) {
-      setHelperMessage('快完成啦，已清空，重新从起点写');
-      speak('快完成啦，已经清空，从起点再试一笔', 'zh-CN', 0.62);
-    } else {
-      setHelperMessage('没关系，已清空，回到起点慢慢写');
-      speak('没关系，已经清空，回到起点慢慢写', 'zh-CN', 0.6);
-    }
   };
 
   return (
@@ -476,7 +364,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
             {difficultyMode === 'guide' ? '引导模式' : difficultyMode === 'practice' ? '练习模式' : '挑战模式'}
           </span>
           <button onClick={handleReplay} className="bg-white/20 p-3 rounded-full text-white text-2xl active:scale-95">
-            ↺
+            帮帮我
           </button>
         </div>
       </div>
@@ -553,11 +441,11 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
                   fill="none"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  opacity="0.92"
+                  opacity={difficultyMode === 'challenge' ? .36 : .92}
                 />
                 <path
                   d={item.svgPath}
-                  stroke={guideFlash ? '#fb7185' : '#e5e7eb'}
+                  stroke={guideFlash ? '#93c5fd' : '#e5e7eb'}
                   strokeWidth={Math.max(2, traceStrokeWidth * 0.58)}
                   fill="none"
                   strokeLinecap="round"
@@ -582,17 +470,6 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
 
                 {isDemonstrating && hasValidPath && (
                   <>
-                    <use
-                      href="#tracePath"
-                      stroke="#fbbf24"
-                      strokeWidth={traceStrokeWidth}
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="animate-[dash_3s_linear_forwards]"
-                      strokeDasharray="300"
-                      strokeDashoffset="300"
-                    />
                     <circle r="8" fill="#fbbf24" stroke="white" strokeWidth="2" filter="url(#glow)">
                       <animateMotion dur="3s" fill="freeze" calcMode="linear">
                         <mpath href="#tracePath" />
@@ -625,10 +502,11 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
                   hasValidPath &&
                   orderedGuides.map((guide, index) => {
                     const isActive = index === activeStrokeIndex;
+                    if (!isActive || strokes.length === expectedStrokeCount) return null;
                     return (
                       <g
                         key={guide.id}
-                        transform={`translate(${guide.hintX ?? guide.x}, ${guide.hintY ?? guide.y})`}
+                        transform={`translate(${guide.x}, ${guide.y})`}
                         className={`pointer-events-none transition-opacity duration-300 ${
                           isActive ? 'opacity-100' : index < activeStrokeIndex ? 'opacity-35' : 'opacity-0'
                         }`}

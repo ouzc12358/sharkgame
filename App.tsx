@@ -79,13 +79,6 @@ const findConfigByMissionItem = (item: MissionItem): LetterConfig | null => {
   return source.find((entry) => entry.char === item.char) || null;
 };
 
-const missionTypeForCategory = (category: LearningCategory): MissionItem['type'] | null => {
-  if (category === 'numbers') return 'number';
-  if (category === 'shapes') return 'shape';
-  if (category === 'hanzi') return null;
-  return 'letter';
-};
-
 export default function App() {
   const initialChildState = useMemo(() => loadChildState(), []);
 
@@ -238,12 +231,9 @@ export default function App() {
 
   const onRequestAttempt = (item: LetterConfig, category: LearningCategory, attempt: TraceAttempt) => {
     const itemKey = getPracticeItemKey(item.char, category);
-    setMetricsStore((prev) => {
-      const previous = getLatestAttempt(prev, itemKey);
-      const message = pickPraiseMessage(previous, attempt);
-      speak(message, 'zh-CN', 0.62);
-      return addAttempt(prev, itemKey, attempt);
-    });
+    const previous = getLatestAttempt(metricsStore, itemKey);
+    speak(attempt.retries ? '刚才那一笔，你又试了一次，写出来了！' : pickPraiseMessage(previous, attempt), 'zh-CN', 0.62);
+    setMetricsStore(prev => addAttempt(prev, itemKey, attempt));
   };
 
   const applyPracticeProgress = (item: LetterConfig, showReward: boolean) => {
@@ -259,42 +249,11 @@ export default function App() {
     }
   };
 
-  const onRequestComplete = (item: LetterConfig) => {
-    applyPracticeProgress(item, true);
-  };
-
-  const onCompleteMissionChallenge = (
-    missionItem: MissionItem,
-    item: LetterConfig,
-    category: LearningCategory,
-    minutesDelta: number
-  ) => {
-    onRequestComplete(item);
-    const type = missionTypeForCategory(category);
-    if (!type) return;
-    const matched =
-      todayMission.items.find((entry) => entry.char === missionItem.char && entry.type === type) ||
-      todayMission.items.find((entry) => entry.char === item.char && entry.type === type);
-
-    if (matched) {
-      setMissionStore((prev) => addPracticedMissionItem(prev, todayKey, missionItemKey(matched), minutesDelta));
-    }
-  };
-
-  const onCompleteDressupChallenge = (
-    item: LetterConfig,
-    _category: LearningCategory,
-    _minutesDelta: number
-  ) => {
-    onRequestComplete(item);
-  };
-
-  const onCompleteFeedChallenge = (
-    item: LetterConfig,
-    _category: LearningCategory,
-    _minutesDelta: number
-  ) => {
-    applyPracticeProgress(item, false);
+  const onRequestComplete = (item: LetterConfig, category: LearningCategory, minutes: number, celebrate = true) => {
+    applyPracticeProgress(item, celebrate);
+    setMissionStore(prev => addPracticedMissionItem(
+      ensureMissionDay(prev, todayKey, todayMission), todayKey, getPracticeItemKey(item.char, category), minutes
+    ));
   };
 
   const getProgressLevels = (item: LetterConfig, category: LearningCategory) => {
@@ -390,7 +349,7 @@ export default function App() {
           themeUpgradeLevel={currentThemeUpgradeLevel}
           onBack={() => setRoute('home')}
           onOpenSettings={() => setShowSettings(true)}
-          onRequestComplete={(item, _category, _minutesDelta) => onRequestComplete(item)}
+          onRequestComplete={onRequestComplete}
           onRequestAttempt={onRequestAttempt}
           getProgressLevels={getProgressLevels}
           onUpdateImage={handleUpdateImage}
@@ -410,7 +369,7 @@ export default function App() {
           themeUpgradeLevel={currentThemeUpgradeLevel}
           onBack={() => setRoute('home')}
           onOpenSettings={() => setShowSettings(true)}
-          onRequestComplete={(item, _category, _minutesDelta) => onRequestComplete(item)}
+          onRequestComplete={onRequestComplete}
           onRequestAttempt={onRequestAttempt}
           getProgressLevels={getProgressLevels}
           onUpdateImage={handleUpdateImage}
@@ -430,7 +389,7 @@ export default function App() {
           themeUpgradeLevel={currentThemeUpgradeLevel}
           onBack={() => setRoute('home')}
           onOpenSettings={() => setShowSettings(true)}
-          onRequestComplete={(item, _category, _minutesDelta) => onRequestComplete(item)}
+          onRequestComplete={onRequestComplete}
           onRequestAttempt={onRequestAttempt}
           getProgressLevels={getProgressLevels}
           onUpdateImage={handleUpdateImage}
@@ -462,7 +421,7 @@ export default function App() {
           themeUpgradeLevel={currentThemeUpgradeLevel}
           onBack={() => setRoute('home')}
           onOpenSettings={() => setShowSettings(true)}
-          onRequestComplete={(item, _category, _minutesDelta) => onRequestComplete(item)}
+          onRequestComplete={onRequestComplete}
           onRequestAttempt={onRequestAttempt}
           getProgressLevels={getProgressLevels}
           onUpdateImage={handleUpdateImage}
@@ -496,7 +455,7 @@ export default function App() {
             }))
           }
           onChallengeAttempt={onRequestAttempt}
-          onChallengeComplete={onCompleteDressupChallenge}
+          onChallengeComplete={onRequestComplete}
           getProgressLevels={getProgressLevels}
           customImages={customImages}
           customImageVoices={customImageVoices}
@@ -516,7 +475,7 @@ export default function App() {
           themeUpgradeLevel={currentThemeUpgradeLevel}
           difficultyMode={difficultyMode}
           onChallengeAttempt={onRequestAttempt}
-          onChallengeComplete={onCompleteFeedChallenge}
+          onChallengeComplete={(item, category, minutes) => onRequestComplete(item, category, minutes, false)}
           getProgressLevels={getProgressLevels}
           customImages={customImages}
           customImageVoices={customImageVoices}
@@ -533,7 +492,7 @@ export default function App() {
           onBack={() => setRoute('home')}
           onOpenSettings={() => setShowSettings(true)}
           onNarrateStory={() => speak(todayMission.story, 'zh-CN')}
-          onCompleteChallenge={onCompleteMissionChallenge}
+          onCompleteChallenge={(_, item, category, minutes) => onRequestComplete(item, category, minutes)}
           onAttemptChallenge={onRequestAttempt}
           getProgressLevels={getProgressLevels}
           findConfigByMissionItem={findConfigByMissionItem}
@@ -612,7 +571,7 @@ export default function App() {
       />
 
       <MissionRitual
-        isOpen={showMissionRitual}
+        isOpen={showMissionRitual && !showSharkReward && route === 'skate'}
         onHighFive={() => {
           setMissionStore((prev) => completeMissionRitual(prev, todayKey));
           setShowMissionRitual(false);

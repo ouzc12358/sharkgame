@@ -211,7 +211,7 @@ const FeedAdventure: React.FC<FeedAdventureProps> = ({
   const handleWriteComplete = () => {
     if (!writeSession) return;
 
-    const minutesDelta = Math.max(1 / 6, (Date.now() - traceStartRef.current) / 60000);
+    const minutesDelta = Math.min(5, (Date.now() - traceStartRef.current) / 60000);
     const cue = pickFeedMemoryCue(pool, writeSession.item.char, feedCount);
     const message = `小鲨鱼喜欢${FEED_POOL_LABEL[pool]} ${writeSession.item.char}`;
 
@@ -250,7 +250,6 @@ const FeedAdventure: React.FC<FeedAdventureProps> = ({
         difficultyMode={difficultyMode === 'guide' ? 'practice' : difficultyMode}
         theme={theme}
         themeUpgradeLevel={themeUpgradeLevel}
-        successPreset="normal"
         skipDemo
       />
     );
