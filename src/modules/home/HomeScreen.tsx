@@ -46,7 +46,7 @@ export default function HomeScreen(p: HomeScreenProps) {
   };
   const home: Tile[] = [
     ['✏️', '写字乐园', () => open('写字乐园'), 'bg-sky-100'],
-    ['🐱', '小猫画画屋', p.onCat, 'bg-amber-100'],
+    ['🐱', '动物画室', p.onCat, 'bg-amber-100'],
     ['🦈', '鲨鱼生活馆', p.onOpenDressup, 'bg-cyan-100'],
     ['🍱', '动物餐厅', () => open('动物餐厅'), 'bg-rose-100'],
     ['🔍', '探索乐园', () => open('探索乐园'), 'bg-emerald-100'],

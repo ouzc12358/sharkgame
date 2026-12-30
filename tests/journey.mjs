@@ -47,7 +47,7 @@ try {
   await p.goto(process.env.TEST_URL || 'http://127.0.0.1:5176');
   await p.getByText('写字乐园').waitFor();
   await p.screenshot({ path: '/tmp/home-shark.png' });
-  await click('小猫画画屋');
+  await click('动物画室');
   await draw([
     [
       [450, 320],
@@ -58,7 +58,7 @@ try {
   await click('下一步');
   await click('存画');
   await home();
-  await click('小猫画画屋');
+  await click('动物画室');
   await p.getByLabel('继续画').click();
   await click('返回');
   await click('动物餐厅');

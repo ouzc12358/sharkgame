@@ -1,18 +1,59 @@
 import React, { useRef, useState } from 'react';
 import { playSound, speak } from '../../logic/audio';
 
-const steps = [
-  ['画一个圆圆的脸', 'M110 113 C40 160 60 278 200 278 S362 158 290 113 Q200 70 110 113'],
-  ['两只耳朵朝哪边？', 'M102 120 L88 44 L157 94 M243 94 L312 44 L298 120'],
-  ['小猫醒了，还是睡了？', 'M120 169 Q144 138 168 169 M232 169 Q256 138 280 169'],
-  ['给它一个小鼻子', 'M188 194 L212 194 L200 206 Z M165 212 Q185 232 200 206 Q215 232 235 212'],
-  ['胡子向两边伸', 'M122 196 L29 179 M122 212 L30 226 M278 196 L371 179 M278 212 L370 226'],
-  ['添上你喜欢的花纹吧', ''],
-];
+import { lessons } from './lessons';
+import { logPlay } from '../../logic/play';
+
+const styles = ['跟着画', '慢慢隐去', '看图画', '记忆画', '自由画'];
+function Demo({ d, fade }: { d: string; fade: boolean }) {
+  const paths = d.match(/M[^M]+/g) || [];
+  const time = Math.min(1.6, 4 / paths.length);
+  return (
+    <g pointerEvents="none">
+      {paths.map((path, i) => (
+        <g key={i}>
+          <path
+            d={path}
+            fill="none"
+            stroke="#38bdf8"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            pathLength="1"
+            strokeDasharray="1"
+            strokeDashoffset="1"
+          >
+            <animate
+              attributeName="stroke-dashoffset"
+              from="1"
+              to="0"
+              begin={i * time + 's'}
+              dur={time + 's'}
+              fill="freeze"
+            />
+          </path>
+          <circle r="4" fill="#ff9a35" stroke="white" opacity="0">
+            <set attributeName="opacity" to="1" begin={i * time + 's'} dur={time + 's'} />
+            <animateMotion path={path} begin={i * time + 's'} dur={time + 's'} />
+          </circle>
+        </g>
+      ))}
+      {fade && (
+        <animate
+          attributeName="opacity"
+          from="1"
+          to="0"
+          begin={time * paths.length + 1 + 's'}
+          dur="1s"
+          fill="freeze"
+        />
+      )}
+    </g>
+  );
+}
 const colors = ['#075985', '#009afc', '#fb7185', '#f59e0b', '#139c76', '#8b5cf6', '#ffffff'];
 type Line = { d: string; color: string };
 const key = 'shark.cat.v1';
-function gallery(): Line[][] {
+export function gallery(): Line[][] {
   try {
     const data = JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(data))
@@ -26,7 +67,7 @@ function gallery(): Line[][] {
   }
   return [];
 }
-function Art({ lines }: { lines: Line[] }) {
+export function Art({ lines }: { lines: Line[] }) {
   return (
     <>
       {lines.map(({ d, color }, i) => (
@@ -49,6 +90,17 @@ export default function CatStudio({ back }: { back: () => void }) {
   const [lines, draw] = useState<Line[]>([]);
   const [color, choose] = useState(colors[1]);
   const [step, setStep] = useState(0);
+  const [animal, pick] = useState(0);
+  const [menu, browse] = useState(false);
+  const [style, change] = useState(0);
+  const [version, replay] = useState(0);
+  const lesson = lessons[animal];
+  const steps = lesson.steps;
+  const free = style === 4 || step >= steps.length;
+  const cue = free ? '现在轮到你啦！添个朋友，还是画个家？' : steps[step][0];
+  React.useEffect(() => {
+    speak(cue);
+  }, [cue, version]);
   const [message, say] = useState('');
   const pointer = useRef<number | null>(null);
   const point = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -58,7 +110,7 @@ export default function CatStudio({ back }: { back: () => void }) {
   function guide(n: number) {
     setStep(n);
     say('');
-    speak(steps[n][0]);
+    replay((v) => v + 1);
   }
   function save() {
     const next = [lines, ...album].slice(0, 6);
@@ -69,10 +121,12 @@ export default function CatStudio({ back }: { back: () => void }) {
       return;
     }
     saveAlbum(next);
-    setStep(5);
-    say('喵！我住进画册啦');
+    setStep(0);
+    change(4);
+    logPlay('画室', 'create');
+    say('我住进画册啦');
     playSound('end');
-    speak('喵，你画的小猫叫什么名字呀？');
+    speak('你的画动起来了！给它取个名字吧');
   }
   return (
     <main className="h-full overflow-auto bg-gradient-to-b from-sky-200 to-blue-50 text-ocean-900 font-black p-3">
@@ -81,7 +135,9 @@ export default function CatStudio({ back }: { back: () => void }) {
           <button className="bg-white rounded-full p-4" onClick={back}>
             返回
           </button>
-          小猫画画屋
+          <button className="bg-amber-200 p-3 rounded-2xl" onClick={() => browse(true)}>
+            {lesson.icon} {lesson.name} · 换伙伴
+          </button>
           <button
             className="bg-ocean-800 text-white rounded-full p-4 disabled:opacity-50"
             disabled={!lines.length || album[0] === lines}
@@ -90,67 +146,132 @@ export default function CatStudio({ back }: { back: () => void }) {
             存画
           </button>
         </header>
-        <div className="flex items-center justify-center gap-4 py-2">
-          <button className="bg-white p-3 rounded-xl" onClick={() => guide(step === 5 ? 0 : 5)}>
-            {step === 5 ? '跟着画' : '自由画'}
-          </button>
-          <button className="text-lg" onClick={() => speak(message || steps[step][0])}>
-            {message || steps[step][0]}
-          </button>
-          <button className="bg-white p-3 rounded-xl" disabled={!step} onClick={() => guide(step - 1)}>
+        {menu && (
+          <div className="fixed inset-0 z-50 bg-sky-100 p-5 overflow-auto">
+            <button className="p-4 rounded-full bg-white" onClick={() => browse(false)}>
+              回画板
+            </button>
+            <div className="grid grid-cols-3 md:grid-cols-5 max-w-5xl mx-auto gap-3 py-4">
+              {lessons.map((l, i) => (
+                <button
+                  key={l.name}
+                  className="rounded-3xl bg-white p-2"
+                  onClick={() => {
+                    pick(i);
+                    browse(false);
+                    change(0);
+                    guide(0);
+                    logPlay('画室', 'try');
+                  }}
+                >
+                  <svg viewBox="0 0 200 160" className="h-24 mx-auto max-w-full">
+                    {l.steps.map(([, d], j) => (
+                      <path key={j} d={d} fill="none" stroke="#0369a1" strokeWidth="3" />
+                    ))}
+                  </svg>
+                  {l.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-center flex-wrap gap-2 py-2">
+          {styles.map((label, i) => (
+            <button
+              key={label}
+              className="rounded-xl bg-white p-3 aria-pressed:bg-sky-800 aria-pressed:text-white"
+              aria-pressed={free ? i === 4 : i === style}
+              onClick={() => {
+                change(i);
+                guide(step >= steps.length ? 0 : step);
+                if (i === 3) logPlay('画室', 'challenge');
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex justify-between items-center gap-1 mb-2">
+          <button
+            className="bg-white p-3 rounded-xl shrink-0"
+            disabled={!step}
+            onClick={() => {
+              if (style === 4) change(0);
+              guide(step - 1);
+            }}
+          >
             上一步
           </button>
           <button
-            className="bg-amber-300 p-3 rounded-xl"
-            disabled={step === 5}
+            aria-label="再看一次"
+            className="text-lg"
+            onClick={() => {
+              logPlay('画室', 'help');
+              replay((v) => v + 1);
+            }}
+          >
+            🔊 {message || cue} ↻
+          </button>
+          <button
+            className="bg-amber-300 p-3 rounded-xl shrink-0"
+            disabled={free}
             onClick={() => guide(step + 1)}
           >
             下一步
           </button>
         </div>
-        <div className="relative">
-          <svg
-            viewBox="0 0 400 320"
-            aria-label="小猫画板"
-            className="w-full h-[55dvh] bg-white rounded-[2.5rem] touch-none shadow-lg"
-            onPointerDown={(e) => {
-              if (pointer.current !== null || !e.isPrimary) return;
-              pointer.current = e.pointerId;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const d = 'M' + point(e) + 'l.1 .1';
-              draw((prev) => [...prev, { d, color }]);
-              say('');
-            }}
-            onPointerMove={(e) => {
-              if (pointer.current !== e.pointerId) return;
-              const p = point(e);
-              draw((prev) =>
-                prev.length ? [...prev.slice(0, -1), { ...prev.at(-1)!, d: prev.at(-1)!.d + 'L' + p }] : prev,
-              );
-            }}
-            onLostPointerCapture={(e) => {
-              if (pointer.current === e.pointerId) pointer.current = null;
-            }}
-          >
-            {step < 5 &&
-              steps
-                .slice(0, step + 1)
-                .map(([, d], i) => (
-                  <path
-                    key={i}
-                    d={d}
-                    fill="none"
-                    stroke={i === step ? '#7dd3fc' : '#e0f2fe'}
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeDasharray="5 8"
-                  />
-                ))}
-            <Art lines={lines} />
-          </svg>
-          {message.startsWith('喵') && (
-            <div className="absolute bottom-4 right-6 text-6xl animate-bounce pointer-events-none">🐾</div>
+        <div className="flex justify-center gap-2">
+          {!free && style === 2 && (
+            <svg className="w-1/4" viewBox="0 0 200 160">
+              {steps.map(([, d], i) => (
+                <path key={i} d={d} stroke="#075985" fill="none" strokeWidth="3" />
+              ))}
+            </svg>
           )}
+          <div className="relative flex-1 min-w-0">
+            <svg
+              key={version}
+              viewBox="0 0 400 320"
+              aria-label="动物画板"
+              className="w-full aspect-[5/4] max-w-[66dvh] mx-auto bg-white rounded-[2.5rem] touch-none shadow-lg"
+              onPointerDown={(e) => {
+                if (pointer.current !== null || !e.isPrimary) return;
+                pointer.current = e.pointerId;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const d = 'M' + point(e) + 'l.1 .1';
+                draw((prev) => [...prev, { d, color }]);
+                say('');
+              }}
+              onPointerMove={(e) => {
+                if (pointer.current !== e.pointerId) return;
+                const p = point(e);
+                draw((prev) =>
+                  prev.length
+                    ? [...prev.slice(0, -1), { ...prev.at(-1)!, d: prev.at(-1)!.d + 'L' + p }]
+                    : prev,
+                );
+              }}
+              onLostPointerCapture={(e) => {
+                if (pointer.current === e.pointerId) pointer.current = null;
+              }}
+            >
+              {!free &&
+                style < 2 &&
+                steps
+                  .slice(0, step)
+                  .map(([, d], i) => (
+                    <path key={i} d={d} transform="scale(2)" stroke="#e0f2fe" fill="none" strokeWidth="2" />
+                  ))}
+              {!free && (
+                <svg key={version} viewBox="0 0 200 160" width="400" height="320">
+                  <Demo d={steps[step][1]} fade={style === 1 || style === 3} />
+                </svg>
+              )}
+              <g className={message.startsWith('我') ? 'animate-bounce-gentle' : ''}>
+                <Art lines={lines} />
+              </g>
+            </svg>
+          </div>
         </div>
         <div className="flex flex-wrap justify-center items-center gap-3 my-4">
           {colors.map((c, i) => (
@@ -178,6 +299,7 @@ export default function CatStudio({ back }: { back: () => void }) {
             className="bg-white rounded-xl p-3"
             onClick={() => {
               draw([]);
+              change(0);
               guide(0);
               choose(colors[1]);
             }}
@@ -193,7 +315,9 @@ export default function CatStudio({ back }: { back: () => void }) {
               className="bg-white rounded-2xl"
               onClick={() => {
                 draw(a);
-                guide(5);
+                setStep(0);
+                change(4);
+                say('');
               }}
             >
               <svg viewBox="0 0 400 320">
