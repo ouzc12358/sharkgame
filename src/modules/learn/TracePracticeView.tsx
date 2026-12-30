@@ -1,3 +1,4 @@
+import {logPlay} from '../../logic/play';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DifficultyMode,
@@ -216,6 +217,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     activePointerIdRef.current = null;
     isDragging.current = false;
     if (finish.current !== null) return;
+    logPlay("写字","help");
     help(true);
     setCurrentStroke([]);
     setNextGuideIndex(0);
@@ -325,6 +327,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     setReturnBubble(null);
     const tolerance = difficultyMode === 'guide' ? 12 : difficultyMode === 'practice' ? 10 : 8;
     if (!followsStroke(points, activeGuidePoints, unitScale, tolerance)) {
+      logPlay("写字","retry");
       retry(n => n + 1);
       if (retries >= 1) help(true);
       setGuideFlash(true);
