@@ -1,3 +1,4 @@
+import CatStudio from './src/modules/cat/CatStudio';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LETTER_ITEMS, NUMBER_ITEMS, SHAPE_ITEMS } from './constants';
 import {
@@ -47,7 +48,7 @@ import { loadChildState, saveChildState } from './src/logic/storage';
 import { createDefaultAccessories, getThemeUpgradeLevel, SHARK_THEME_PRESETS } from './src/modules/dressup/sharkStyle';
 
 type Route =
-  | 'home'
+  | 'home' | 'cat'
   | 'shapes'
   | 'numbers'
   | 'letters'
@@ -129,6 +130,17 @@ export default function App() {
   const currentThemeUpgradeLevel = getThemeUpgradeLevel(themePracticeCounts[currentTheme]);
   const todayMinutes = Math.round(todayDay?.minutesPracticed || 0);
   const todayPracticedItems = todayPracticedKeys.map(formatPracticeItemKey);
+
+  const recent = (Object.entries(metricsStore.attempts) as [string, TraceAttempt[]][]).map(([key, list]) => ({
+    key, today: list.filter(a => getDateKey(new Date(a.at)) === todayKey && a.retries !== undefined)
+  })).filter(x => x.today.length).sort((a,b) => b.today.length - a.today.length);
+  const samples = recent.flatMap(x => x.today);
+  const practiceNote = samples.length ? [
+    '今天练得最多：' + formatPracticeItemKey(recent[0].key),
+    '重试后完成 ' + samples.filter(a => a.retries).length + ' 次',
+    '使用额外引导 ' + samples.filter(a => a.helped).length + ' 次',
+    '一次完成且未求助 ' + samples.filter(a => !a.helped && !a.retries).length + ' 次',
+  ].join(' · ') : '';
 
   const weakestMetricSuggestions = useMemo(() => {
     const attemptsEntries = Object.entries(metricsStore.attempts) as Array<
@@ -337,6 +349,7 @@ export default function App() {
   useEffect(() => () => clearParentHold(), []);
 
   const renderRoute = () => {
+    if (route === 'cat') return <CatStudio back={() => setRoute('home')}/>;
     if (route === 'shapes') {
       return (
         <ShapesMode
@@ -524,9 +537,8 @@ export default function App() {
         onOpenDressup={() => setRoute('dressup')}
         onOpenSkate={() => setRoute('skate')}
         onOpenSettings={() => setShowSettings(true)}
-        streak={missionStore.streak}
+        onCat={() => setRoute('cat')}
         todayCompleted={Boolean(todayDay?.completed)}
-        dressupPoolMode={dressupMissionPool}
         sharkConfig={sharkConfig}
         theme={currentTheme}
         themeUpgradeLevel={currentThemeUpgradeLevel}
@@ -602,6 +614,7 @@ export default function App() {
         onChangeDifficulty={setDifficultyMode}
         todayMinutes={todayMinutes}
         todayItems={todayPracticedItems}
+        practiceNote={practiceNote}
         streak={missionStore.streak}
         suggestions={weakestMetricSuggestions}
         reviewReminders={reviewReminders}

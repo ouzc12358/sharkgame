@@ -1,8 +1,6 @@
 import React from 'react';
-import { DressupMissionPoolMode } from '../../../types';
 import FriendlyShark from '../../components/FriendlyShark';
 import { SharkConfig, SharkTheme } from '../../../types';
-import AnimalEncouragement from '../../components/AnimalEncouragement';
 
 interface HomeScreenProps {
   onOpenShapes: () => void;
@@ -14,121 +12,51 @@ interface HomeScreenProps {
   onOpenDressup: () => void;
   onOpenSkate: () => void;
   onOpenSettings: () => void;
-  streak: number;
+  onCat: () => void;
   todayCompleted: boolean;
-  dressupPoolMode: DressupMissionPoolMode;
   sharkConfig: SharkConfig;
   theme: SharkTheme;
   themeUpgradeLevel: number;
 }
 
-const TILE_BASE =
-  'rounded-3xl bg-white p-5 shadow-[0_8px_0_rgba(0,0,0,0.12)] active:translate-y-1 active:shadow-none transition-all text-left';
+type Tile = [string,string,()=>void,string];
 
-const HomeScreen: React.FC<HomeScreenProps> = ({
-  onOpenShapes,
-  onOpenNumbers,
-  onOpenLetters,
-  onOpenHanziWriting,
-  onOpenHanzi,
-  onOpenFeed,
-  onOpenDressup,
-  onOpenSkate,
-  onOpenSettings,
-  streak,
-  todayCompleted,
-  dressupPoolMode,
-  sharkConfig,
-  theme,
-  themeUpgradeLevel,
-}) => {
-  return (
-    <div className="h-full bg-ocean-500 overflow-y-auto">
-      <div className="max-w-5xl mx-auto p-4 md:p-6">
-        <div className="flex justify-between items-center mb-4 md:mb-6 sticky top-0 bg-ocean-500/90 backdrop-blur-sm z-10 py-2">
-          <h1 className="text-3xl md:text-5xl font-black text-white drop-shadow-md">鲨鱼学习乐园</h1>
-          <button
-            onClick={onOpenSettings}
-            className="bg-white p-3 rounded-full shadow-lg active:scale-95 transition-transform"
-            aria-label="open settings"
-          >
-            <span className="text-3xl">⚙️</span>
-          </button>
-        </div>
-
-        <div className="bg-white/95 rounded-3xl p-4 mb-4 md:mb-6 flex items-center gap-4">
-          <div className="w-20 h-16 md:w-24 md:h-20 shrink-0">
-            <FriendlyShark className="w-full h-full" config={sharkConfig} theme={theme} upgradeLevel={themeUpgradeLevel} />
-          </div>
-          <div>
-            <p className="text-lg md:text-2xl font-black text-ocean-900">今天和小鲨鱼玩 5-8 分钟</p>
-            <p className="text-sm md:text-base text-gray-600 font-bold">{todayCompleted ? '今日冒险已完成，继续自由练习也很棒' : '先选一个游戏块开始吧'}</p>
-            <p className="text-xs md:text-sm text-ocean-700 font-black mt-1">🔥 连续 {streak} 天</p>
-          </div>
-        </div>
-
-        <AnimalEncouragement className="mb-4 md:mb-6" />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5 pb-8">
-          <button onClick={onOpenShapes} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🧩</div>
-            <p className="text-3xl font-black text-ocean-900">线条形状</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Line & Shapes</p>
-          </button>
-
-          <button onClick={onOpenNumbers} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🔢</div>
-            <p className="text-3xl font-black text-ocean-900">数字</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Numbers</p>
-          </button>
-
-          <button onClick={onOpenLetters} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🔤</div>
-            <p className="text-3xl font-black text-ocean-900">字母</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Letters</p>
-          </button>
-
-          <button onClick={onOpenHanziWriting} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🖌️</div>
-            <p className="text-3xl font-black text-ocean-900">汉字书写</p>
-            <p className="text-base font-bold text-gray-500 mt-1">先笔画，再写字</p>
-          </button>
-
-          <button onClick={onOpenHanzi} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🐱</div>
-            <p className="text-3xl font-black text-ocean-900">文字拼音</p>
-            <p className="text-base font-bold text-gray-500 mt-1">听一听，找朋友</p>
-          </button>
-
-          <button onClick={onOpenDressup} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🎨</div>
-            <p className="text-3xl font-black text-ocean-900">换装大冒险</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Dress-up Adventure</p>
-            <p className="text-xs font-black text-ocean-700 mt-2">
-              当前挑战池：
-              {dressupPoolMode === 'numbers'
-                ? '数字'
-                : dressupPoolMode === 'letters'
-                ? '字母'
-                : '混合（字母+数字）'}
-            </p>
-          </button>
-
-          <button onClick={onOpenFeed} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🍤</div>
-            <p className="text-3xl font-black text-ocean-900">喂食大冒险</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Feeding Adventure</p>
-          </button>
-
-          <button onClick={onOpenSkate} className={TILE_BASE}>
-            <div className="text-5xl mb-2">🛹</div>
-            <p className="text-3xl font-black text-ocean-900">滑板大冒险</p>
-            <p className="text-base font-bold text-gray-500 mt-1">Skate Adventure</p>
-          </button>
-        </div>
+export default function HomeScreen(p:HomeScreenProps) {
+  const [section, open] = React.useState('');
+  const groups: Record<string, Tile[]> = {
+    写字乐园: [
+      ['〰️','线条形状',p.onOpenShapes,'bg-sky-100'],
+      ['123','数字',p.onOpenNumbers,'bg-amber-100'],
+      ['Aa','字母',p.onOpenLetters,'bg-emerald-100'],
+      ['山','汉字书写',p.onOpenHanziWriting,'bg-rose-100'],
+    ],
+    动物餐厅: [['🐟','喂鲨鱼',p.onOpenFeed,'bg-sky-100']],
+    探索乐园: [['🌳','汉字和拼音',p.onOpenHanzi,'bg-emerald-100']],
+  };
+  const home: Tile[] = [
+    ['✏️','写字乐园',()=>open('写字乐园'),'bg-sky-100'],
+    ['🐱','小猫画画屋',p.onCat,'bg-amber-100'],
+    ['🦈','鲨鱼生活馆',p.onOpenDressup,'bg-cyan-100'],
+    ['🍱','动物餐厅',()=>open('动物餐厅'),'bg-rose-100'],
+    ['🔍','探索乐园',()=>open('探索乐园'),'bg-emerald-100'],
+    ['🛹','运动冒险',p.onOpenSkate,'bg-orange-100'],
+  ];
+  return <main className="h-full overflow-auto bg-gradient-to-b from-sky-400 via-ocean-500 to-blue-700 text-ocean-900 font-black">
+    <div className="mx-auto max-w-5xl p-5 md:p-8">
+      <header className="flex items-center justify-between text-white mb-6">
+        {section && <button className="rounded-full bg-white/20 px-5 py-3 text-xl" onClick={()=>open('')}>返回</button>}
+        <h1 className="text-3xl md:text-5xl drop-shadow">{section || '鲨鱼学习乐园'}</h1>
+        <button onClick={p.onOpenSettings} className="bg-white rounded-full p-3 text-2xl" aria-label="装扮设置">⚙️</button>
+      </header>
+      <div className="grid grid-cols-2 landscape:md:grid-cols-3 gap-4 md:gap-6">
+        {(groups[section] || home).map(([icon,label,go,bg])=>
+          <button key={label} onClick={go} className={'relative flex flex-col items-center justify-center rounded-[2.25rem] border-4 border-white shadow-[0_8px_0_#0369a1] active:translate-y-1 active:shadow-none h-[clamp(140px,24dvh,240px)] '+bg}>
+            {icon==='🦈' ? <FriendlyShark className="w-36 h-24 animate-float" config={p.sharkConfig} theme={p.theme} upgradeLevel={p.themeUpgradeLevel}/> :
+            <span aria-hidden className="text-6xl md:text-7xl mb-3 drop-shadow">{icon}</span>}
+            <span className="text-xl md:text-3xl">{label}</span>
+            {icon==='🛹' && p.todayCompleted && <span className="absolute top-4 right-5">🌟</span>}
+          </button>)}
       </div>
     </div>
-  );
-};
-
-export default HomeScreen;
+  </main>;
+}

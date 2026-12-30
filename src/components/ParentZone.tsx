@@ -18,6 +18,7 @@ interface ParentZoneProps {
   onChangeDifficulty: (mode: DifficultyMode) => void;
   todayMinutes: number;
   todayItems: string[];
+  practiceNote: string;
   streak: number;
   suggestions: string[];
   reviewReminders: string[];
@@ -62,6 +63,7 @@ const ParentZone: React.FC<ParentZoneProps> = ({
   onChangeDifficulty,
   todayMinutes,
   todayItems,
+  practiceNote,
   streak,
   suggestions,
   reviewReminders,
@@ -223,6 +225,7 @@ const ParentZone: React.FC<ParentZoneProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
           <div className="rounded-2xl border border-gray-200 p-4">
             <h3 className="text-lg font-black text-ocean-900 mb-2">今日练习</h3>
+            {practiceNote && <p className="mb-3 text-sky-800">今日保留样本 · {practiceNote}</p>}
             <p className="text-sm font-bold text-gray-700 mb-1">时长：{todayMinutes} 分钟</p>
             <p className="text-sm font-bold text-gray-700 mb-2">连击：{streak} 天</p>
             <div className="flex flex-wrap gap-2">
