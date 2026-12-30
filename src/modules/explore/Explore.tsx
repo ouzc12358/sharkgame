@@ -1,7 +1,10 @@
+import { World, Trail } from './World';
 import React, { useEffect, useState } from 'react';
 import { speak, playSound } from '../../logic/audio';
 
 export const games = {
+  world: '汉字造景',
+  trail: '小猫回家',
   share: '分小鱼',
   sound: '听听是谁',
   sort: '找朋友',
@@ -11,38 +14,39 @@ export const games = {
   match: '翻牌找伙伴',
 };
 export type Game = keyof typeof games;
-type Question = [string, string, string[], string];
-const bank: Record<Exclude<Game, 'match' | 'share'>, Question[]> = {
+import { magic, patterns, places, Question } from './questions';
+import { logPlay, complete, position } from '../../logic/play';
+import { Art, gallery } from '../cat/CatStudio';
+const bank: Record<Exclude<Game, 'match' | 'share' | 'world' | 'trail'>, Question[]> = {
   sound: [
     ['喵呜，喵呜', '🐱', ['🐶', '🐤'], '小猫会喵喵叫'],
     ['汪，汪汪', '🐶', ['🐱', '🐸'], '小狗摇摇尾巴'],
     ['呱呱，呱呱', '🐸', ['🐶', '🐮'], '青蛙在池塘边唱歌'],
     ['哞，哞', '🐮', ['🐸', '🐱'], '奶牛在吃草'],
+    ['咩咩', '🐑', ['🐶', '🐸'], '小羊吃青草'],
+    ['喔喔喔', '🐓', ['🐈', '🐳'], '公鸡叫早啦'],
+    ['嘎嘎', '🦆', ['🐶', '🐈'], '鸭子下水啦'],
+    ['呼噜噜', '🐷', ['🐝', '🐦'], '小猪的鼻子圆圆的'],
+    ['嗡嗡', '🐝', ['🐶', '🐈'], '蜜蜂找花蜜'],
+    ['嘶嘶', '🐍', ['🐷', '🐰'], '小蛇吐舌头'],
   ],
   sort: [
     ['谁也有翅膀？ 🦋', '🐦', ['🐕', '🐟'], '小鸟和蝴蝶都有翅膀'],
     ['谁也住在海里？ 🦈', '🐙', ['🐈', '🐰'], '章鱼和鲨鱼都是海里的伙伴'],
     ['哪个也能穿？ 👗', '🧥', ['🥕', '🚲'], '衣服能穿在身上'],
     ['谁和苹果一样是水果？ 🍎', '🍐', ['🌳', '🐟'], '梨和苹果都是水果'],
+    ['谁也有长耳朵？ 🐇', '🐰', ['🐟', '🦀'], '兔子的长耳朵竖起来'],
+    ['找一种交通工具', '🚢', ['🐌', '🌻'], '轮船载我们出海'],
+    ['找一个会融化的东西', '🧊', ['🪨', '🥾'], '冰遇热会变成水'],
+    ['谁会织网？', '🕷️', ['🐘', '🐶'], '蜘蛛织网'],
+    ['什么能照亮夜路？', '🔦', ['🍞', '🥣'], '手电筒照亮前方'],
+    ['谁的鼻子最长？', '🐘', ['🐱', '🐭'], '大象用长鼻子吸水'],
+    ['谁背着壳？', '🐢', ['🐬', '🐥'], '龟壳保护小海龟'],
+    ['哪一个可以挡雨？', '☂️', ['🍐', '🥛'], '撑开伞就能挡雨'],
   ],
-  pattern: [
-    ['🐱 🐶 🐱 ？', '🐶', ['🐱', '🐰'], '小猫小狗轮流来'],
-    ['🔵 🔵 🟡 🔵 🔵 ？', '🟡', ['🔵', '🟢'], '两个蓝，再来一个黄'],
-    ['🌙 ⭐ ☀️ 🌙 ⭐ ？', '☀️', ['⭐', '🌙'], '月亮、星星、太阳，又排好一次'],
-    ['🦈 🐟 🐟 🦈 🐟 ？', '🐟', ['🦈', '🐚'], '每条鲨鱼带两条小鱼'],
-  ],
-  place: [
-    ['小猫在盒子的哪边？\n🐱 📦', '左边 ⬅️', ['右边 ➡️'], '小猫在左边'],
-    ['小猫在盒子的哪边？\n📦 🐱', '右边 ➡️', ['左边 ⬅️'], '小猫在右边'],
-    ['小猫在哪？\n🐱\n📦', '上面 ⬆️', ['下面 ⬇️'], '小猫在盒子上面'],
-    ['小猫在哪？\n📦\n🐱', '下面 ⬇️', ['上面 ⬆️'], '小猫在盒子下面'],
-  ],
-  join: [
-    ['两棵树站一起\n木 + 木', '林', ['明', '人'], '双木成林，树林里有小鸟'],
-    ['太阳和月亮一起照\n日 + 月', '明', ['林', '山'], '日月明，亮起来啦'],
-    ['树林又来一棵树\n木 + 林', '森', ['明', '人'], '三木森，大森林里真凉快'],
-    ['人靠在树边\n亻 + 木', '休', ['明', '林'], '靠着大树休息一会儿'],
-  ],
+  pattern: patterns,
+  place: places,
+  join: magic,
 };
 
 function shuffle<T>(items: T[]) {
@@ -57,7 +61,10 @@ const tile = 'bg-white rounded-3xl p-4 shadow-[0_6px_0_#7dd3fc] active:translate
 const action = 'bg-amber-300 rounded-full py-4 px-8 text-2xl shadow-md';
 
 function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => void; index: number }) {
-  const [prompt, answer, others, why] = bank[game][index % bank[game].length];
+  const [prompt, answer, others, why, clue, icon] = bank[game][index % bank[game].length];
+  const [tries, retry] = useState(0);
+  const [help, show] = useState(false);
+  const strategy = clue || (game === 'sound' ? '学一学这个声音：' + prompt : '先排除一个，再比较剩下的');
   const [choices] = useState(() => shuffle([answer, ...others]));
   const [hint, setHint] = useState('');
   const [done, finish] = useState(false);
@@ -90,12 +97,18 @@ function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => vo
             }
             onClick={() => {
               if (c === answer) {
+                complete(games[game], index);
                 finish(true);
                 playSound('end');
-                speak(why);
+                speak((tries ? '你换了个办法！' : '') + why);
               } else {
                 setHint(c);
-                speak(game === 'sound' ? voice : '再看看，还有谁？');
+                retry((n) => n + 1);
+                logPlay(games[game], 'retry');
+                if (tries) {
+                  show(true);
+                  speak(strategy);
+                } else speak('再观察一下');
               }
             }}
           >
@@ -105,39 +118,60 @@ function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => vo
       </div>
       {done ? (
         <>
+          {icon && <div className="text-7xl animate-bounce-gentle">{icon}</div>}
           <p className="text-2xl">{why}</p>
           <button onClick={next} className={action}>
             再来一个
           </button>
         </>
       ) : (
-        hint && (
-          <button className={action} onClick={() => speak(voice)}>
-            一起再想想
+        <div>
+          {help && <p className="text-xl mb-4">{strategy}</p>}
+          <button
+            className={tile}
+            onClick={() => {
+              logPlay(games[game], 'help');
+              show(true);
+              speak(strategy);
+            }}
+          >
+            一起想想
           </button>
-        )
+        </div>
       )}
     </>
   );
 }
 
 function Fish({ index, next }: { index: number; next: () => void }) {
-  const total = 4 + 2 * (index % 3);
-  const [plates, put] = useState([0, 0]);
-  const left = total - plates[0] - plates[1];
-  const done = !left && plates[0] === plates[1];
+  const order = index % 3 === 1;
+  const dishes = index % 3 === 2 ? 3 : 2;
+  const servings = 2 + (Math.floor(index / 3) % 3);
+  const targets = Array.from({ length: dishes }, (_, i) => (order ? 1 + ((index + i) % 4) : servings));
+  const total = targets.reduce((a, b) => a + b);
+  const guests = ['🐱', '🐶', '🦈'].slice(0, dishes);
+  const [plates, put] = useState(() => targets.map(() => 0));
+  const left = total - plates.reduce((a, b) => a + b);
+  const done = plates.every((n, i) => n === targets[i]);
   const prompt = done
-    ? '你分得一样多，大家都吃饱啦'
+    ? order
+      ? '每一份都和点的一样！'
+      : '你分得一样多，大家都吃饱啦'
     : left
-      ? '点小动物，分得一样多'
-      : '哪边多了？点小鱼放回来';
-  useEffect(() => speak(prompt), [prompt]);
+      ? order
+        ? '照着小圆点给伙伴分鱼'
+        : '点小动物，分得一样多'
+      : '哪盘多了？点小鱼放回来';
+  useEffect(() => {
+    speak(prompt);
+    if (done) complete(games.share, index);
+  }, [prompt]);
   return (
     <>
       <p className="text-2xl">{prompt}</p>
       <div className="text-4xl min-h-12">{'🐟'.repeat(left)}</div>
-      <div className="grid grid-cols-2 gap-4 w-full max-w-xl">
-        {['🐱', '🐶'].map((animal, i) => (
+      <div className="grid grid-flow-col auto-cols-fr gap-3 w-full max-w-xl">
+        {guests.map((animal, i) => (
           <div key={animal} className={tile}>
             <button
               disabled={!left}
@@ -145,12 +179,16 @@ function Fish({ index, next }: { index: number; next: () => void }) {
               onClick={() => put(plates.map((v, j) => v + Number(i === j)))}
             >
               {animal}
+              {order && <span className="block text-base text-sky-500">{'●'.repeat(targets[i])}</span>}
             </button>
             <button
               aria-label={'拿回' + animal + '的小鱼'}
               className="min-h-16 text-3xl w-full break-all"
               disabled={!plates[i] || done}
-              onClick={() => put(plates.map((v, j) => v - Number(i === j)))}
+              onClick={() => {
+                logPlay(games.share, 'retry');
+                put(plates.map((v, j) => v - Number(i === j)));
+              }}
             >
               {'🐟'.repeat(plates[i])}
             </button>
@@ -167,9 +205,12 @@ function Fish({ index, next }: { index: number; next: () => void }) {
 }
 
 const modes = ['自己试试', '一起找', '和猫比赛'];
-function Memory({ mode, again }: { mode: string; again: () => void }) {
+function Memory({ mode, again, size }: { mode: string; again: () => void; size: number }) {
+  const [art] = useState(() => gallery()[0]);
+  const bestKey = size === 4 ? 'cat.pairs.best' : 'cat.pairs.best.' + size;
   const [cards] = useState(() => {
-    const a = shuffle(['🐬', '🐈', '🐶', '🐰', '🐳', '🐸']).slice(0, 4);
+    const a = shuffle(['🐬', '🐈', '🐶', '🐰', '🐳', '🐸']).slice(0, size);
+    if (art) a[0] = 'art';
     return shuffle([...a, ...a]);
   });
   const [open, flip] = useState<number[]>([]);
@@ -179,7 +220,7 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
   const [misses, count] = useState(0);
   const [best] = useState(() => {
     try {
-      return Number(localStorage.getItem('cat.pairs.best') ?? 100);
+      return Number(localStorage.getItem(bestKey) ?? 100);
     } catch {
       return 100;
     }
@@ -194,9 +235,9 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
       : '你自己找到所有伙伴啦！'
     : team
       ? '我们搭档，找齐啦！'
-      : mine === 4
+      : mine === size
         ? '打成平手啦'
-        : mine > 4
+        : mine > size
           ? '这次你赢了！'
           : '这次小猫赢了，再换个办法？';
   const prompt = done
@@ -211,7 +252,7 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
       speak(outcome);
       if (solo && misses < best)
         try {
-          localStorage.setItem('cat.pairs.best', String(misses));
+          localStorage.setItem(bestKey, String(misses));
         } catch {}
       return;
     }
@@ -245,7 +286,10 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
       <p className="text-2xl" aria-live="polite">
         {prompt}
       </p>
-      <div className="grid grid-cols-4 gap-3 w-full max-w-xl">
+      <div
+        className="grid gap-3 w-full max-w-xl"
+        style={{ gridTemplateColumns: 'repeat(' + (size === 3 ? 3 : 4) + ',1fr)' }}
+      >
         {cards.map((animal, i) => (
           <button
             key={i}
@@ -260,7 +304,17 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
               remember([...new Set([...seen, i])]);
             }}
           >
-            {open.includes(i) || won[i] ? animal : '🐾'}
+            {open.includes(i) || won[i] ? (
+              animal === 'art' ? (
+                <svg aria-label="我的画" viewBox="0 0 400 320">
+                  <Art lines={art} />
+                </svg>
+              ) : (
+                animal
+              )
+            ) : (
+              '🐾'
+            )}
             {won[i] && !team && !solo && (
               <span className="absolute bottom-0 right-1 text-base">{won[i]}</span>
             )}
@@ -277,7 +331,11 @@ function Memory({ mode, again }: { mode: string; again: () => void }) {
 }
 
 export default function Explore({ game, back }: { game: Game; back: () => void }) {
-  const [round, set] = useState(0);
+  useEffect(() => {
+    logPlay(games[game], 'try');
+  }, [game]);
+  const [round, set] = useState(() => position(games[game]));
+  const [size, resize] = useState(4);
   const [mode, select] = useState('');
   const next = () => set((r) => r + 1);
   return (
@@ -289,15 +347,36 @@ export default function Explore({ game, back }: { game: Game; back: () => void }
         <h1 className="mx-auto text-3xl">{games[game]}</h1>
       </header>
       <div key={round} className="flex flex-col gap-8 items-center justify-center min-h-[78dvh] py-6">
-        {game === 'match' ? (
+        {game === 'world' ? (
+          <World />
+        ) : game === 'trail' ? (
+          <Trail />
+        ) : game === 'match' ? (
           mode ? (
-            <Memory mode={mode} again={next} />
+            <Memory size={size} mode={mode} again={next} />
           ) : (
-            modes.map((m) => (
-              <button key={m} className={tile + ' w-64 text-2xl'} onClick={() => select(m)}>
-                {m}
-              </button>
-            ))
+            <>
+              <div className="flex gap-3">
+                {['热身', '试一试', '挑战'].map((label, i) => (
+                  <button
+                    key={label}
+                    className={tile + ' aria-pressed:ring-4'}
+                    aria-pressed={size === [3, 4, 6][i]}
+                    onClick={() => {
+                      resize([3, 4, 6][i]);
+                      if (i === 2) logPlay(games.match, 'challenge');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {modes.map((m) => (
+                <button key={m} className={tile + ' w-64 text-2xl'} onClick={() => select(m)}>
+                  {m}
+                </button>
+              ))}
+            </>
           )
         ) : game === 'share' ? (
           <Fish index={round} next={next} />

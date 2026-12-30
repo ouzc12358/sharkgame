@@ -42,6 +42,8 @@ export default function HomeScreen(p: HomeScreenProps) {
       activity('📦', 'place'),
       activity('木', 'join'),
       activity('🐾', 'match'),
+      activity('🌅', 'world'),
+      activity('🏡', 'trail'),
     ],
   };
   const home: Tile[] = [
@@ -76,7 +78,10 @@ export default function HomeScreen(p: HomeScreenProps) {
               key={label}
               onClick={go}
               className={
-                'relative flex flex-col items-center justify-center rounded-[2.25rem] border-4 border-white shadow-[0_8px_0_#0369a1] active:translate-y-1 active:shadow-none h-[clamp(140px,25dvh,270px)] landscape:md:h-[31dvh] ' +
+                'relative flex flex-col items-center justify-center rounded-[2.25rem] border-4 border-white shadow-[0_8px_0_#0369a1] active:translate-y-1 active:shadow-none ' +
+                (section
+                  ? 'h-[clamp(136px,16dvh,190px)] landscape:md:h-[23dvh] '
+                  : 'h-[clamp(140px,25dvh,270px)] landscape:md:h-[31dvh] ') +
                 bg
               }
             >
