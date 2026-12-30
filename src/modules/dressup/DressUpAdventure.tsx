@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  DressupMissionPoolMode, RhythmGateIntensity,
+  DressupMissionPoolMode,
+  RhythmGateIntensity,
   LetterConfig,
   SharkAccessoryId,
   SharkAccessorySlot,
@@ -53,7 +54,6 @@ interface PendingChallenge {
   item: LetterConfig;
   title: string;
   hint: string;
-
 }
 
 const COLOR_LABELS: Record<SharkColor, string> = {
@@ -72,11 +72,32 @@ const COLOR_LABELS: Record<SharkColor, string> = {
 };
 
 const scenes = [
-  { name:'🌧 雨天', question:'去踩水坑，怎么挡雨？', keys:['rainHat','raincoat','boots'], char:'水', win:'啪嗒啪嗒，雨滴滑走啦！', bg:'bg-sky-200' },
-  { name:'🏝 海边', question:'太阳好亮，怎么保护眼睛？', keys:['sunglasses'], char:'日', win:'透过墨镜，看见蓝色的大海啦！', bg:'bg-amber-100' },
-  { name:'❄️ 雪地', question:'风好凉，穿什么暖和？', keys:['scarf','beanie','jacket','hoodie'], char:'山', win:'暖烘烘的，可以去堆雪人啦！', bg:'bg-indigo-100' },
+  {
+    name: '🌧 雨天',
+    question: '去踩水坑，怎么挡雨？',
+    keys: ['rainHat', 'raincoat', 'boots'],
+    char: '水',
+    win: '啪嗒啪嗒，雨滴滑走啦！',
+    bg: 'bg-sky-200',
+  },
+  {
+    name: '🏝 海边',
+    question: '太阳好亮，怎么保护眼睛？',
+    keys: ['sunglasses'],
+    char: '日',
+    win: '透过墨镜，看见蓝色的大海啦！',
+    bg: 'bg-amber-100',
+  },
+  {
+    name: '❄️ 雪地',
+    question: '风好凉，穿什么暖和？',
+    keys: ['scarf', 'beanie', 'jacket', 'hoodie'],
+    char: '山',
+    win: '暖烘烘的，可以去堆雪人啦！',
+    bg: 'bg-indigo-100',
+  },
 ];
-const hanzi = [...HANZI_NUMBER_CHARACTERS, ...HANZI_CHARACTER_PAIRS.flatMap(pair => pair.items)];
+const hanzi = [...HANZI_NUMBER_CHARACTERS, ...HANZI_CHARACTER_PAIRS.flatMap((pair) => pair.items)];
 
 const SLOT_BODY_POSITIONS: Record<SharkAccessorySlot, string> = {
   hat: 'min-[700px]:col-start-1 min-[700px]:row-start-1',
@@ -104,7 +125,7 @@ const SLOT_SPEECH_VERBS: Record<SharkAccessorySlot, { equip: string; remove: str
 const getDressupCompletionMessage = (
   challenge: PendingChallenge,
   currentConfig: SharkConfig,
-  optionLookup: Record<string, SharkAccessoryOption>
+  optionLookup: Record<string, SharkAccessoryOption>,
 ) => {
   if (challenge.source === 'slot' && challenge.slot) {
     const slot = challenge.slot;
@@ -181,8 +202,14 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
   const [scene, select] = useState(scenes[0]);
   const [feedback, show] = useState('');
   const [actions, count] = useState(0);
-  const [turn, advance] = useState(0);
-  const ready = Object.values(sharkConfig.accessories).some(id => scene.keys.includes(id));
+  const [turn, advance] = useState(() => {
+    try {
+      return Number(localStorage.getItem('shark.dress.turn')) >>> 0;
+    } catch {
+      return 0;
+    }
+  });
+  const ready = Object.values(sharkConfig.accessories).some((id) => scene.keys.includes(id));
   const openColorChallenge = (color: SharkColor) => {
     onApplyColor(color);
     speak('鲨鱼变成' + COLOR_LABELS[color] + '了');
@@ -193,8 +220,11 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
     if (sharkConfig.accessories[slot] === accessoryId) return;
     show('');
     const interval = rhythmGateIntensity === 'light' ? 3 : 2;
-    if (accessoryId === 'none' || rhythmGateIntensity === 'off' ||
-        (!scene.keys.includes(accessoryId) && actions + 1 < interval)) {
+    if (
+      accessoryId === 'none' ||
+      rhythmGateIntensity === 'off' ||
+      (!scene.keys.includes(accessoryId) && actions + 1 < interval)
+    ) {
       const verbs = SLOT_SPEECH_VERBS[slot];
       const removing = accessoryId === 'none';
       const label = removing ? optionLookup[slot + ':' + sharkConfig.accessories[slot]]?.label : option.label;
@@ -203,18 +233,24 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
       if (!removing) count(actions + 1);
       return;
     }
-    const pool = dressupMissionPool === 'letters' ? [LETTER_ITEMS, LOWERCASE_LETTER_ITEMS] :
-      dressupMissionPool === 'numbers' ? [NUMBER_ITEMS] : [hanzi, LETTER_ITEMS, NUMBER_ITEMS, LOWERCASE_LETTER_ITEMS];
+    const pool =
+      dressupMissionPool === 'letters'
+        ? [LETTER_ITEMS, LOWERCASE_LETTER_ITEMS]
+        : dressupMissionPool === 'numbers'
+          ? [NUMBER_ITEMS]
+          : [hanzi, LETTER_ITEMS, NUMBER_ITEMS, LOWERCASE_LETTER_ITEMS];
     const source = pool[turn % pool.length];
-    const category: LearningCategory = source === hanzi ? 'hanzi' : source === NUMBER_ITEMS ? 'numbers' : 'letters';
+    const category: LearningCategory =
+      source === hanzi ? 'hanzi' : source === NUMBER_ITEMS ? 'numbers' : 'letters';
     const preferred = category === 'hanzi' ? scene.char : option.preferredChallenge?.char;
-    const choices = source.filter(i => i.char !== lastChallengeCharRef.current);
-    const weight = (i:LetterConfig) => (getProgressLevels(i,category).fluent || 0) +
-      ((i.char.toUpperCase() === preferred && turn < pool.length) ? -1 : 0);
+    const choices = source.filter((i) => i.char !== lastChallengeCharRef.current);
+    const weight = (i: LetterConfig) =>
+      (getProgressLevels(i, category).fluent || 0) +
+      (i.char.toUpperCase() === preferred && (category === 'hanzi' || turn < pool.length) ? -1 : 0);
     const min = Math.min(...choices.map(weight));
-    const candidates = choices.filter(i => weight(i) === min);
-    const challenge = {category, item:candidates[Math.floor(Math.random()*candidates.length)]};
-    lastChallengeCharRef.current = challenge.item.char;
+    const candidates = choices.filter((i) => weight(i) === min);
+    const challenge = { category, item: candidates[Math.floor(Math.random() * candidates.length)] };
+
     const optionLabel = option?.label || SHARK_ACCESSORY_SLOT_LABELS[slot];
 
     applyActionRef.current = () => onApplyAccessory(slot, accessoryId);
@@ -234,7 +270,7 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
     event: React.PointerEvent,
     slot: SharkAccessorySlot,
     accessoryId: SharkAccessoryId | 'none',
-    icon: string
+    icon: string,
   ) => {
     event.preventDefault();
     if (event.currentTarget.setPointerCapture) {
@@ -268,7 +304,8 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
 
       const rect = dropZoneRef.current?.getBoundingClientRect();
       if (rect) {
-        const inside = point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+        const inside =
+          point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
         setIsDropActive(inside);
       }
     };
@@ -277,7 +314,11 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
       const point = getPointerXY(event);
       const rect = dropZoneRef.current?.getBoundingClientRect();
       const droppedOnShark =
-        !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+        !!rect &&
+        point.x >= rect.left &&
+        point.x <= rect.right &&
+        point.y >= rect.top &&
+        point.y <= rect.bottom;
 
       if (droppedOnShark) {
         openSlotChallenge(dragging.slot, dragging.id);
@@ -291,7 +332,10 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
       }, 0);
     };
 
-    const cancel = () => { setDragging(null); setIsDropActive(false); };
+    const cancel = () => {
+      setDragging(null);
+      setIsDropActive(false);
+    };
     window.addEventListener('pointercancel', cancel);
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerup', handlePointerUp, { passive: true });
@@ -316,7 +360,14 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
           const minutesDelta = Math.min(5, (Date.now() - challengeStartRef.current) / 60000);
           onChallengeComplete(pendingChallenge.item, pendingChallenge.category, minutesDelta);
           const completionMessage = getDressupCompletionMessage(pendingChallenge, sharkConfig, optionLookup);
-          count(0); advance(turn + 1);
+          lastChallengeCharRef.current = pendingChallenge.item.char;
+          count(0);
+          advance(turn + 1);
+          try {
+            localStorage.setItem('shark.dress.turn', String(turn + 1));
+          } catch {
+            /* Use this session. */
+          }
           applyActionRef.current?.();
           setSuccessTip(completionMessage);
           speak(completionMessage, 'zh-CN', 0.9);
@@ -329,7 +380,9 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
         customImageVoice={customImageVoices[pendingChallenge.item.char] || null}
         onUpdateImage={(img, voiceLabel) => onUpdateImage(pendingChallenge.item.char, img, voiceLabel)}
         progressLevels={getProgressLevels(pendingChallenge.item, pendingChallenge.category)}
-        onAttemptAnalyzed={(attempt) => onChallengeAttempt(pendingChallenge.item, pendingChallenge.category, attempt)}
+        onAttemptAnalyzed={(attempt) =>
+          onChallengeAttempt(pendingChallenge.item, pendingChallenge.category, attempt)
+        }
         difficultyMode="guide"
         theme={theme}
         themeUpgradeLevel={themeUpgradeLevel}
@@ -342,7 +395,10 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
     <div className="h-full bg-ocean-500 overflow-y-auto">
       <div className="max-w-6xl mx-auto p-4 md:p-2 pb-3">
         <div className="flex justify-between items-center mb-1 sticky top-0 bg-ocean-500/90 backdrop-blur-sm z-20 py-2">
-          <button onClick={onBack} className="bg-white/20 p-3 rounded-full text-white text-2xl active:scale-95">
+          <button
+            onClick={onBack}
+            className="bg-white/20 p-3 rounded-full text-white text-2xl active:scale-95"
+          >
             🔙
           </button>
           <h1 className="text-3xl md:text-5xl font-black text-white">换装大冒险</h1>
@@ -357,9 +413,20 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
         <div className="bg-white rounded-3xl p-2 md:p-3 shadow-[0_8px_0_rgba(0,0,0,0.12)]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
             <div className="flex gap-2">
-              {scenes.map(x=><button key={x.name} aria-pressed={scene===x}
-                className="flex-1 rounded-2xl text-ocean-900 font-black bg-sky-50 aria-pressed:bg-amber-200 py-3"
-                onClick={()=>{select(x);show('');speak(x.question)}}>{x.name}</button>)}
+              {scenes.map((x) => (
+                <button
+                  key={x.name}
+                  aria-pressed={scene === x}
+                  className="flex-1 rounded-2xl text-ocean-900 font-black bg-sky-50 aria-pressed:bg-amber-200 py-3"
+                  onClick={() => {
+                    select(x);
+                    show('');
+                    speak(x.question);
+                  }}
+                >
+                  {x.name}
+                </button>
+              ))}
             </div>
             <div className="grid grid-cols-4 gap-1">
               {SHARK_THEME_ORDER.map((themeId) => (
@@ -413,17 +480,27 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
                 </div>
               </div>
 
-              <button className="bg-ocean-800 rounded-3xl text-white font-bold p-3 min-[700px]:row-start-3 min-[700px]:col-start-3"
-                onClick={()=>{const msg=ready?scene.win:scene.question;show(msg);speak(msg)}}>
+              <button
+                className="bg-ocean-800 rounded-3xl text-white font-bold p-3 min-[700px]:row-start-3 min-[700px]:col-start-3"
+                onClick={() => {
+                  const msg = ready ? scene.win : scene.question;
+                  show(msg);
+                  speak(msg);
+                }}
+              >
                 <span className="block text-lg mb-2">{feedback || scene.question}</span>
-                <span className="inline-block rounded-full px-5 py-2 text-sky-950 bg-amber-200">{ready?'出发！':'听一听'}</span>
+                <span className="inline-block rounded-full px-5 py-2 text-sky-950 bg-amber-200">
+                  {ready ? '出发！' : '听一听'}
+                </span>
               </button>
               {SHARK_ACCESSORY_SLOT_ORDER.map((slot) => (
                 <div
                   key={slot}
                   className={`rounded-2xl border border-ocean-100 bg-white p-2 ${SLOT_BODY_POSITIONS[slot]}`}
                 >
-                  <p className="text-xs font-black text-ocean-800 mb-2">{SHARK_ACCESSORY_SLOT_LABELS[slot]}</p>
+                  <p className="text-xs font-black text-ocean-800 mb-2">
+                    {SHARK_ACCESSORY_SLOT_LABELS[slot]}
+                  </p>
                   <div className="grid grid-cols-4 gap-1">
                     {optionsBySlot[slot].map((option) => {
                       const isSelected = sharkConfig.accessories[slot] === option.id;
@@ -438,7 +515,9 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
                           style={{ touchAction: 'none' }}
                         >
                           <p className="text-xl leading-none">{option.icon}</p>
-                          <p className="text-[10px] font-black text-gray-600 mt-1 leading-tight">{option.label}</p>
+                          <p className="text-xs font-black text-gray-600 mt-1 leading-tight">
+                            {option.label}
+                          </p>
                         </button>
                       );
                     })}
@@ -447,12 +526,14 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
               ))}
             </div>
           </div>
-
         </div>
       </div>
 
       {dragging && (
-        <div className="fixed z-[75] pointer-events-none text-4xl" style={{ left: dragging.x - 16, top: dragging.y - 24 }}>
+        <div
+          className="fixed z-[75] pointer-events-none text-4xl"
+          style={{ left: dragging.x - 16, top: dragging.y - 24 }}
+        >
           {dragging.icon}
         </div>
       )}
@@ -464,7 +545,18 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
             <h2 className="text-2xl font-black text-ocean-900 mb-1">{pendingChallenge.title}</h2>
             <p className="text-sm font-bold text-gray-500 mb-4">{pendingChallenge.hint}</p>
             <div className="rounded-2xl bg-ocean-50 p-4 mb-4">
-              <FriendlyShark className="mx-auto w-40 h-28" config={{...sharkConfig, accessories:{...sharkConfig.accessories,[pendingChallenge.slot!]:pendingChallenge.selectionId}}} theme={theme} upgradeLevel={themeUpgradeLevel}/>
+              <FriendlyShark
+                className="mx-auto w-40 h-28"
+                config={{
+                  ...sharkConfig,
+                  accessories: {
+                    ...sharkConfig.accessories,
+                    [pendingChallenge.slot!]: pendingChallenge.selectionId,
+                  },
+                }}
+                theme={theme}
+                upgradeLevel={themeUpgradeLevel}
+              />
               <p className="text-6xl font-black text-ocean-900">{pendingChallenge.item.char}</p>
               <p className="text-xs font-black text-gray-500 mt-1">{pendingChallenge.item.word}</p>
             </div>
@@ -489,7 +581,9 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
 
       {successTip && (
         <div className="fixed inset-x-0 bottom-5 flex justify-center z-[77] pointer-events-none">
-          <div className="bg-white rounded-full px-6 py-3 shadow-xl text-ocean-900 font-black">{successTip}</div>
+          <div className="bg-white rounded-full px-6 py-3 shadow-xl text-ocean-900 font-black">
+            {successTip}
+          </div>
         </div>
       )}
     </div>

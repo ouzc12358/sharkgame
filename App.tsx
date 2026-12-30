@@ -1,3 +1,4 @@
+import Explore, {Game} from './src/modules/explore/Explore';
 import CatStudio from './src/modules/cat/CatStudio';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LETTER_ITEMS, NUMBER_ITEMS, SHAPE_ITEMS } from './constants';
@@ -83,6 +84,7 @@ const findConfigByMissionItem = (item: MissionItem): LetterConfig | null => {
 export default function App() {
   const initialChildState = useMemo(() => loadChildState(), []);
 
+  const [game, play] = useState<Game | null>(null);
   const [route, setRoute] = useState<Route>('home');
   const [showMissionRitual, setShowMissionRitual] = useState(false);
   const [showThemeChoice, setShowThemeChoice] = useState(false);
@@ -112,7 +114,7 @@ export default function App() {
   const parentHoldTimerRef = useRef<number | null>(null);
 
   const todayKey = getDateKey();
-  const todayMission = useMemo(
+  const proposedMission = useMemo(
     () =>
       buildDailyMission(
         todayKey,
@@ -125,6 +127,7 @@ export default function App() {
   );
 
   const todayDay = missionStore.days[todayKey];
+  const todayMission = todayDay && (todayDay.completed || todayDay.practicedItemKeys.length) ? todayDay.mission : proposedMission;
   const todayPracticedKeys = todayDay?.practicedItemKeys || [];
   const missionDoneCount = todayMission.items.filter((item) => todayPracticedKeys.includes(missionItemKey(item))).length;
   const currentThemeUpgradeLevel = getThemeUpgradeLevel(themePracticeCounts[currentTheme]);
@@ -349,6 +352,7 @@ export default function App() {
   useEffect(() => () => clearParentHold(), []);
 
   const renderRoute = () => {
+    if (game) return <Explore game={game} back={()=>play(null)} />;
     if (route === 'cat') return <CatStudio back={() => setRoute('home')}/>;
     if (route === 'shapes') {
       return (
@@ -515,10 +519,8 @@ export default function App() {
           customImages={customImages}
           customImageVoices={customImageVoices}
           onUpdateImage={handleUpdateImage}
-          streak={missionStore.streak}
           diaryStickers={missionStore.history.map((entry) => entry.sticker).slice(0, 6).reverse()}
           sessionLengthTarget={sessionLengthTarget}
-          styleTokens={styleTokens}
           skateModuleEnabled={skateModuleEnabled}
           onApplySkateLook={applySkateLook}
           rhythmGateIntensity={rhythmGateIntensity}
@@ -537,6 +539,7 @@ export default function App() {
         onOpenDressup={() => setRoute('dressup')}
         onOpenSkate={() => setRoute('skate')}
         onOpenSettings={() => setShowSettings(true)}
+        play={play}
         onCat={() => setRoute('cat')}
         todayCompleted={Boolean(todayDay?.completed)}
         sharkConfig={sharkConfig}

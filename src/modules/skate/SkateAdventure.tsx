@@ -34,10 +34,8 @@ interface SkateAdventureProps {
   customImages: Record<string, string>;
   customImageVoices: Record<string, string>;
   onUpdateImage: (char: string, image: string, voiceLabel?: string) => void;
-  streak: number;
   diaryStickers: string[];
   sessionLengthTarget: number;
-  styleTokens: number;
   skateModuleEnabled: boolean;
   onApplySkateLook: (look: 'base' | 'helmet' | 'pads' | 'board') => void;
   rhythmGateIntensity: RhythmGateIntensity;
@@ -102,10 +100,8 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
   customImages,
   customImageVoices,
   onUpdateImage,
-  streak,
   diaryStickers,
   sessionLengthTarget,
-  styleTokens,
   skateModuleEnabled,
   onApplySkateLook,
   rhythmGateIntensity,
@@ -268,8 +264,6 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
 
           <p className="text-base md:text-lg font-bold text-gray-600 mb-3">{mission.story}</p>
           <div className="flex flex-wrap items-center gap-3 text-sm font-black text-ocean-700 mb-4">
-            <span>🔥 连续 {streak} 天</span>
-            <span>🫧 创意泡泡 {styleTokens}</span>
             <span>
               📌 任务池：
               {mission.poolMode === 'shapes'
