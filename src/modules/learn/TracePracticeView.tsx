@@ -128,7 +128,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
       ? strokePathPoints[activeStrokeIndex]
       : pathPoints;
   const activeGuide = orderedGuides[activeStrokeIndex] || orderedGuides[0] || null;
-  const hasValidPath = pathPoints.length > 0;
+  const hasValidPath = pathPoints.length > 0 && expectedStrokeCount === splitPathStrokes(item.svgPath).length && expectedStrokeCount > 0;
   const unitScale = Math.max(0.5, Math.min(2.5, Math.min(viewBoxBounds.width, viewBoxBounds.height) / 100));
   const traceStrokeWidth = Math.max(5, 12 * unitScale);
   const guideStrokeWidth = Math.max(4, 10 * unitScale);
@@ -178,6 +178,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     activePointerIdRef.current = null;
     isDragging.current = false;
     setStrokes([]);
+    setGuideFlash(false);
     setCurrentStroke([]);
     setNextGuideIndex(0);
     setReturnBubble(null);
@@ -188,6 +189,8 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     let wordTimer: number | null = null;
     if (isLetterChallenge) {
       speakLetterWithCue();
+    } else if (category === 'hanzi') {
+      speakItemPrimary(item);
     } else {
       speakItemPrimary(item);
       const wordDelay = skipDemo ? 320 : 1300;
@@ -338,7 +341,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
       return;
     }
     finish.current = window.setTimeout(onComplete, 450);
-    const {scores, levels} = computeTraceMetrics(done, pathPoints);
+    const {scores, levels} = computeTraceMetrics(done, strokePathPoints);
     onAttemptAnalyzed({ at: Date.now(), scores, levels, retries, helped });
     playSound('end');
     setHelperMessage(pickAnyEncouragement());

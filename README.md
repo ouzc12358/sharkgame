@@ -1,19 +1,22 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 鲨鱼学习乐园
 
-# Run and deploy your AI Studio app
+本地优先的触屏游戏。首页分为写字乐园、小猫画画屋、鲨鱼生活馆、动物餐厅、探索乐园和运动冒险。长按右上角小圆点 5 秒进入家长区。语音使用设备可用的系统语音。
 
-This contains everything you need to run your app locally.
+- 写字按实际触摸轨迹逐笔检查，保留已完成的笔。默认引导会根据最近五次完成情况减弱。点“帮帮我”可恢复引导。
+- 换装可自由试色。场景关键件优先触发书写，普通配件按家长设置的节奏触发；关闭节奏可自由搭配。混合模式轮换汉字、大写、数字和小写。
+- 画册保留最近六张存画。练习记录、画册和翻牌个人记录只在本浏览器当前域名保存。清除网站数据会丢失记录。
+- 练习分钟数是进入书写到完成的近似时间，不等于持笔时长。家长观察只统计保留的完成样本，不推断性格或能力。
 
-View your app in AI Studio: https://ai.studio/apps/drive/1WNpnOAMInfQHpUhtN195Q-eCog1qKMQ4
+## 开发与回归
 
-## Run Locally
+使用 Node.js 22，运行 npm ci，然后运行 npm run dev -- --host 127.0.0.1 --port 5176。
+首次使用 Playwright 时运行 npx playwright install chromium。在另一个终端执行：
 
-**Prerequisites:**  Node.js
+    npx tsc --noEmit
+    npm run build
+    node tests/glyphs.mjs
+    node tests/journey.mjs
 
+字库测试需要开发服务器。交互测试也可以通过 TEST_URL 指向生产预览地址，使用临时浏览器上下文。发布前在 iPad Safari 复查横竖屏、第二根手指触碰、画笔跟手性、系统中英文语音及拖拽。
 
-1. Install dependencies:
-   `npm install`
-2. Run the app:
-   `npm run dev`
+Cloudflare Pages 通过 GitHub main 分支构建 dist。核对提交对应的 Cloudflare Pages 检查、Pages 域名与自定义域名的实际资源，不能仅凭首页状态码判定发布成功。

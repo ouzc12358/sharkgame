@@ -49,8 +49,6 @@ const nearestPathPoint = (point: Point, pathPoints: Point[]) => {
   return { index: bestIndex, distance: bestDistance };
 };
 
-const flattenPoints = (strokes: Point[][]) => strokes.flat().filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
-
 const toLevel = (score: number): 1 | 2 | 3 | 4 | 5 => {
   const raw = Math.round(clamp01(score) * 4) + 1;
   return Math.max(1, Math.min(5, raw)) as 1 | 2 | 3 | 4 | 5;
@@ -80,7 +78,11 @@ export const getLatestAttempt = (store: TraceMetricsStore, itemKey: string): Tra
   return list[list.length - 1];
 };
 
-export const addAttempt = (store: TraceMetricsStore, itemKey: string, attempt: TraceAttempt): TraceMetricsStore => {
+export const addAttempt = (
+  store: TraceMetricsStore,
+  itemKey: string,
+  attempt: TraceAttempt,
+): TraceMetricsStore => {
   const previous = store.attempts[itemKey] || [];
   const next = [...previous, attempt].slice(-MAX_ATTEMPTS_PER_ITEM);
   return {
@@ -127,20 +129,14 @@ const computeSmoothness = (points: Point[]) => {
   return clamp01(1 - avgTurn / 1.5);
 };
 
-const computeContinuity = (strokes: Point[][], pathPoints: Point[]) => {
-  const points = flattenPoints(strokes);
-  if (points.length === 0) return 0;
-
-  const penLifts = Math.max(0, strokes.length - 1);
+const computeContinuity = (points: Point[], pathPoints: Point[]) => {
+  if (!points.length) return 0;
   let pauses = 0;
-  for (const stroke of strokes) {
-    for (let i = 1; i < stroke.length; i++) {
-      const prev = stroke[i - 1].t;
-      const next = stroke[i].t;
-      if (prev && next && next - prev > 550) pauses += 1;
-    }
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1].t;
+    const next = points[i].t;
+    if (prev && next && next - prev > 550) pauses++;
   }
-
   let backtracks = 0;
   let lastIndex = -1;
   for (const point of points) {
@@ -149,20 +145,22 @@ const computeContinuity = (strokes: Point[][], pathPoints: Point[]) => {
     lastIndex = index;
   }
 
-  const liftPenalty = Math.min(1, penLifts / 3);
   const pausePenalty = Math.min(1, pauses / 6);
   const backtrackPenalty = Math.min(1, backtracks / 12);
-  const penalty = liftPenalty * 0.45 + pausePenalty * 0.2 + backtrackPenalty * 0.35;
+  const penalty = pausePenalty * 0.2 + backtrackPenalty * 0.35;
   return clamp01(1 - penalty);
 };
 
-export const computeTraceMetrics = (strokes: Point[][], pathPoints: Point[]) => {
-  const points = flattenPoints(strokes);
-  const scores: TraceMetricScores = {
-    follow: computeFollow(points, pathPoints),
-    smoothness: computeSmoothness(points),
-    continuity: computeContinuity(strokes, pathPoints),
-  };
+// Pen lifts between prescribed strokes are intentional, not interruptions.
+export const computeTraceMetrics = (strokes: Point[][], guides: Point[][]) => {
+  const scores: TraceMetricScores = { follow: 0, smoothness: 0, continuity: 0 };
+  strokes.forEach((stroke, i) => {
+    const guide = guides[i];
+    if (!guide?.length) return;
+    scores.follow += computeFollow(stroke, guide) / strokes.length;
+    scores.smoothness += computeSmoothness(stroke) / strokes.length;
+    scores.continuity += computeContinuity(stroke, guide) / strokes.length;
+  });
   const levels: TraceMetricLevels = {
     follow: toLevel(scores.follow),
     smoothness: toLevel(scores.smoothness),
@@ -183,11 +181,11 @@ export const getDisplayLevels = (store: TraceMetricsStore, itemKey: string): Tra
       smoothness: acc.smoothness + attempt.levels.smoothness,
       continuity: acc.continuity + attempt.levels.continuity,
     }),
-    { follow: 0, smoothness: 0, continuity: 0 }
+    { follow: 0, smoothness: 0, continuity: 0 },
   );
   const count = attempts.length;
   return {
-    fluent: attempts.slice(-5).filter(a => a.retries === 0 && !a.helped).length,
+    fluent: attempts.slice(-5).filter((a) => a.retries === 0 && !a.helped).length,
     follow: Math.max(1, Math.min(5, Math.round(totals.follow / count))) as 1 | 2 | 3 | 4 | 5,
     smoothness: Math.max(1, Math.min(5, Math.round(totals.smoothness / count))) as 1 | 2 | 3 | 4 | 5,
     continuity: Math.max(1, Math.min(5, Math.round(totals.continuity / count))) as 1 | 2 | 3 | 4 | 5,
