@@ -473,7 +473,7 @@ export default function App() {
           customImages={customImages}
           customImageVoices={customImageVoices}
           onUpdateImage={handleUpdateImage}
-          styleTokens={styleTokens}
+          rhythmGateIntensity={rhythmGateIntensity}
         />
       );
     }

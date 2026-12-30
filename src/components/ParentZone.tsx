@@ -41,14 +41,14 @@ const DIFFICULTY_OPTIONS: Array<{ id: DifficultyMode; label: string }> = [
 const DRESSUP_POOL_OPTIONS: Array<{ id: DressupMissionPoolMode; label: string }> = [
   { id: 'numbers', label: '数字' },
   { id: 'letters', label: '字母' },
-  { id: 'mixed', label: '混合（字母+数字）' },
+  { id: 'mixed', label: '混合（换装含汉字）' },
 ];
 
 const SESSION_OPTIONS: SessionLengthTarget[] = [5, 6, 7, 8];
 
 const RHYTHM_OPTIONS: Array<{ id: RhythmGateIntensity; label: string; hint: string }> = [
-  { id: 'light', label: '轻', hint: '每 3 次装扮动作触发 1 次小挑战' },
-  { id: 'medium', label: '中', hint: '每 2 次装扮动作触发 1 次小挑战（默认）' },
+  { id: 'light', label: '轻', hint: '每 3 次配件触发书写，场景关键件优先' },
+  { id: 'medium', label: '中', hint: '每 2 次配件触发书写，场景关键件优先（默认）' },
   { id: 'off', label: '关', hint: '不建议，装扮不触发节奏门控' },
 ];
 
@@ -200,7 +200,7 @@ const ParentZone: React.FC<ParentZoneProps> = ({
           </div>
 
           <div className="rounded-2xl border border-gray-200 p-4">
-            <h3 className="text-lg font-black text-ocean-900 mb-2">Dress-up 节奏门控</h3>
+            <h3 className="text-lg font-black text-ocean-900 mb-2">换装节奏 · 颜色自由试</h3>
             <div className="space-y-2">
               {RHYTHM_OPTIONS.map((option) => (
                 <button
