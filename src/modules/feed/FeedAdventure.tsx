@@ -1,3 +1,4 @@
+import {position,complete} from '../../logic/play';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LETTER_ITEMS, NUMBER_ITEMS } from '../../../constants';
 import {
@@ -68,7 +69,7 @@ const FeedAdventure: React.FC<FeedAdventureProps> = ({
   const [mode, setMode] = useState<FeedMode>('active');
   const [pool, setPool] = useState<FeedSymbolPool>('letters');
   const [writeSession, setWriteSession] = useState<WriteSession | null>(null);
-  const [requestIndex, setRequestIndex] = useState<{ letters: number; numbers: number }>({ letters: 0, numbers: 0 });
+  const [requestIndex, setRequestIndex] = useState<{ letters: number; numbers: number }>(()=>({letters:position('点餐字母')%LETTER_ITEMS.length,numbers:position('点餐数字')%NUMBER_ITEMS.length}));
   const [hungerPulse, setHungerPulse] = useState(0);
   const [feedCount, setFeedCount] = useState(0);
   const [celebration, setCelebration] = useState<FeedCelebration | null>(null);
@@ -218,6 +219,7 @@ const FeedAdventure: React.FC<FeedAdventureProps> = ({
     onChallengeComplete(writeSession.item, writeSession.category, minutesDelta);
     setFeedCount((prev) => prev + 1);
     if (writeSession.sourceMode === 'request') {
+      complete(pool==='letters'?'点餐字母':'点餐数字',requestPointer);
       setRequestIndex((prev) => ({
         ...prev,
         [pool]: (prev[pool] + 1) % getPoolItems(pool).length,

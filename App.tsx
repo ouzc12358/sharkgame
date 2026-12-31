@@ -90,6 +90,7 @@ export default function App() {
   const [showThemeChoice, setShowThemeChoice] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showParentZone, setShowParentZone] = useState(false);
+  const [creation, reveal] = useState('');
   const [showSharkReward, setShowSharkReward] = useState(false);
   const [sharkRewardSeed, setSharkRewardSeed] = useState(0);
 
@@ -265,6 +266,7 @@ export default function App() {
   };
 
   const onRequestComplete = (item: LetterConfig, category: LearningCategory, minutes: number, celebrate = true) => {
+    reveal(category==='numbers'?('🐟'.repeat(Number(item.char)) || '🫧') : item.emoji);
     applyPracticeProgress(item, celebrate);
     setMissionStore(prev => addPracticedMissionItem(
       ensureMissionDay(prev, todayKey, todayMission), todayKey, getPracticeItemKey(item.char, category), minutes
@@ -634,6 +636,7 @@ export default function App() {
       <SharkReward
         isOpen={showSharkReward}
         seed={sharkRewardSeed}
+        creation={creation}
         sharkConfig={sharkConfig}
         theme={currentTheme}
         themeUpgradeLevel={currentThemeUpgradeLevel}

@@ -1,3 +1,4 @@
+import { logPlay } from '../../logic/play';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   DressupMissionPoolMode,
@@ -95,6 +96,46 @@ const scenes = [
     char: '山',
     win: '暖烘烘的，可以去堆雪人啦！',
     bg: 'bg-indigo-100',
+  },
+  {
+    name: '📚 读书',
+    question: '给小猫讲故事，带什么？',
+    keys: ['book'],
+    char: '口',
+    win: '翻开绘本，小猫靠过来听啦！',
+    bg: 'bg-yellow-50',
+  },
+  {
+    name: '🎉 舞会',
+    question: '小狗的舞会，想戴什么装饰？',
+    keys: ['bowtie', 'crown', 'topHat', 'starWand', 'medal'],
+    char: '大',
+    win: '小狗邀请你一起跳舞！',
+    bg: 'bg-pink-100',
+  },
+  {
+    name: '🎒 出游',
+    question: '午饭装在哪里带走？',
+    keys: ['backpackRed', 'backpackBlue', 'backpackGreen', 'backpackCoral'],
+    char: '山',
+    win: '午饭装好啦，去山上野餐！',
+    bg: 'bg-emerald-100',
+  },
+  {
+    name: '🤿 下潜',
+    question: '想在水下看珊瑚，用什么保护脸？',
+    keys: ['mask'],
+    char: '水',
+    win: '戴上面罩，发现一只小海龟！',
+    bg: 'bg-cyan-200',
+  },
+  {
+    name: '🛹 滑板',
+    question: '出发前，怎么保护头？',
+    keys: ['helmet'],
+    char: '上',
+    win: '头盔戴好啦，小猫来加油！',
+    bg: 'bg-orange-100',
   },
 ];
 const hanzi = [...HANZI_NUMBER_CHARACTERS, ...HANZI_CHARACTER_PAIRS.flatMap((pair) => pair.items)];
@@ -199,6 +240,7 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
     return map;
   }, [optionsBySlot]);
 
+  const [page, turnPage] = useState(0);
   const [scene, select] = useState(scenes[0]);
   const [feedback, show] = useState('');
   const [actions, count] = useState(0);
@@ -413,7 +455,7 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
         <div className="bg-white rounded-3xl p-2 md:p-3 shadow-[0_8px_0_rgba(0,0,0,0.12)]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
             <div className="flex gap-2">
-              {scenes.map((x) => (
+              {scenes.slice(page * 3, page * 3 + 3).map((x) => (
                 <button
                   key={x.name}
                   aria-pressed={scene === x}
@@ -427,12 +469,27 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
                   {x.name}
                 </button>
               ))}
+              <button
+                className="bg-sky-100 p-3 rounded-xl font-black"
+                onClick={() => {
+                  const n = (page + 1) % Math.ceil(scenes.length / 3);
+                  turnPage(n);
+                  select(scenes[n * 3]);
+                  show('');
+                  speak(scenes[n * 3].question);
+                }}
+              >
+                换一组
+              </button>
             </div>
             <div className="grid grid-cols-4 gap-1">
               {SHARK_THEME_ORDER.map((themeId) => (
                 <button
                   key={themeId}
-                  onClick={() => onApplyTheme(themeId)}
+                  onClick={() => {
+                    show('');
+                    onApplyTheme(themeId);
+                  }}
                   className={`rounded-xl border px-1 py-2 text-center ${
                     theme === themeId ? 'border-ocean-500 bg-ocean-50' : 'border-gray-200 bg-white'
                   }`}
@@ -470,7 +527,12 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
                   isDropActive ? 'border-ocean-400 bg-ocean-50' : 'border-ocean-100 ' + scene.bg
                 }`}
               >
-                <div className="w-72 h-52 min-[700px]:w-72 min-[700px]:h-36">
+                <div
+                  className={
+                    'w-72 h-52 min-[700px]:w-72 min-[700px]:h-36 ' +
+                    (feedback === scene.win ? 'animate-bounce-gentle' : '')
+                  }
+                >
                   <FriendlyShark
                     className="w-full h-full"
                     config={sharkConfig}
@@ -483,7 +545,16 @@ const DressUpAdventure: React.FC<DressUpAdventureProps> = ({
               <button
                 className="bg-ocean-800 rounded-3xl text-white font-bold p-3 min-[700px]:row-start-3 min-[700px]:col-start-3"
                 onClick={() => {
-                  const msg = ready ? scene.win : scene.question;
+                  const msg = ready
+                    ? scene.win
+                    : '看看' +
+                      SHARK_ACCESSORY_SLOT_LABELS[
+                        SHARK_ACCESSORY_SLOT_ORDER.find((slot) =>
+                          optionsBySlot[slot].some((o) => o.id === scene.keys[0]),
+                        )!
+                      ] +
+                      '里有什么？';
+                  logPlay('换装', ready ? 'finish' : 'help');
                   show(msg);
                   speak(msg);
                 }}

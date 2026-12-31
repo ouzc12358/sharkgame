@@ -304,7 +304,10 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
 
           {skateModuleEnabled && (
             <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 mb-4">
-              <p className="text-base font-black text-ocean-900 mb-2">Skate Shark</p>
+              <button className="bg-amber-200 text-lg rounded-full px-5 py-3 mb-2 font-black" onClick={()=>{
+                const n=(trickIndex+1+Math.floor(Math.random()*(SKATE_TRICK_LIST.length-1)))%SKATE_TRICK_LIST.length;
+                setTrickIndex(n);setSelectedTrickId(SKATE_TRICK_LIST[n].id)
+              }}>抽一个新动作</button>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
                 <button
                   onClick={() => runCosmeticAction(() => onApplySkateLook('base'))}
@@ -343,7 +346,7 @@ const SkateAdventure: React.FC<SkateAdventureProps> = ({
                     ‹
                   </button>
                   <button
-                    onClick={() => runCosmeticAction(() => setShowTrickShowcase(true))}
+                    onClick={() => {setSelectedTrickId(currentTrick.id);setShowTrickShowcase(true)}}
                     className="flex-1 text-left rounded-xl border border-ocean-200 px-3 py-2"
                   >
                     <p className="text-base font-black text-ocean-900">{currentTrick.nameZh}</p>

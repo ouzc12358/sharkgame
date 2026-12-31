@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SharkConfig, SharkTheme } from '../../types';
-import { speak } from '../logic/audio';
+
 import FriendlyShark from './FriendlyShark';
 
 interface SharkRewardProps {
   isOpen: boolean;
   seed: number;
+  creation:string;
   sharkConfig: SharkConfig;
   theme: SharkTheme;
   themeUpgradeLevel: number;
@@ -16,6 +17,7 @@ const ANIMATION_TYPES = ['celebration-swim', 'celebration-spin', 'celebration-ju
 
 const SharkReward: React.FC<SharkRewardProps> = ({
   isOpen,
+  creation,
   seed,
   sharkConfig,
   theme,
@@ -38,7 +40,6 @@ const SharkReward: React.FC<SharkRewardProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setAnimationType(ANIMATION_TYPES[Math.floor(Math.random() * ANIMATION_TYPES.length)]);
-    speak('太棒了！', 'zh-CN', 0.58, { interrupt: false });
     const timer = window.setTimeout(onClose, 3200);
     return () => window.clearTimeout(timer);
   }, [isOpen, seed, onClose]);
@@ -108,10 +109,10 @@ const SharkReward: React.FC<SharkRewardProps> = ({
       </div>
 
       <div
-        className="absolute z-30 text-5xl md:text-7xl font-black text-white drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)]"
+        className="absolute z-30 bottom-[12%] max-w-full text-center text-4xl md:text-6xl font-black text-white drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)]"
         style={{ animation: 'reward-text-pop 0.58s cubic-bezier(0.2,0.9,0.2,1.2) 1.2s forwards', opacity: 0 }}
       >
-        小鲨鱼庆祝啦!
+        {creation}
       </div>
     </div>
   );

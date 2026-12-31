@@ -1,3 +1,4 @@
+import { speak } from '../../logic/audio';
 import React, { useMemo } from 'react';
 import { SharkConfig, SharkTheme } from '../../../types';
 import FriendlyShark from '../../components/FriendlyShark';
@@ -20,6 +21,17 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
   themeUpgradeLevel,
   onClose,
 }) => {
+  const [choice, guess] = React.useState('');
+  const jumps = trick.animation.keyframes.some((f) => f.y < -25);
+  const hint =
+    choice === ''
+      ? '猜一猜，鲨鱼会跳得很高吗？'
+      : (choice === '跳很高') === jumps
+        ? '你看出来了！'
+        : '看看滑板离地面有多远';
+  React.useEffect(() => {
+    guess('');
+  }, [trick, isOpen]);
   const keyframes = useMemo(() => {
     const steps = trick.animation.keyframes;
     const count = steps.length - 1;
@@ -55,6 +67,22 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
         </div>
 
         <p className="text-base font-bold text-gray-600 mb-4">{trick.prompt}</p>
+        <div className="flex flex-wrap gap-2 items-center font-black mb-3">
+          {hint}
+          {['跳很高', '贴近地面'].map((c) => (
+            <button
+              key={c}
+              className="rounded-xl bg-sky-100 p-3 aria-pressed:bg-yellow-200"
+              aria-pressed={choice === c}
+              onClick={() => {
+                guess(c);
+                speak((c === '跳很高') === jumps ? '你看出来了！' : '仔细看滑板离开地面的距离');
+              }}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
 
         <div className="bg-ocean-50 rounded-3xl p-4 relative h-64 overflow-hidden">
           <div className="absolute bottom-8 left-6 right-6 h-2 bg-ocean-200 rounded-full" />
