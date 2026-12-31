@@ -97,17 +97,19 @@ export default function CatStudio({ back }: { back: () => void }) {
   const lesson = lessons[animal];
   const steps = lesson.steps;
   const free = style === 4 || step >= steps.length;
+  const [message, say] = useState('');
   const cue = free ? '现在轮到你啦！添个朋友，还是画个家？' : steps[step][0];
   React.useEffect(() => {
-    speak(cue);
+    if (!message) speak(cue);
   }, [cue, version]);
-  const [message, say] = useState('');
+
   const pointer = useRef<number | null>(null);
   const point = (e: React.PointerEvent<SVGSVGElement>) => {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());
     return Math.round(p.x) + ' ' + Math.round(p.y);
   };
   function guide(n: number) {
+    pointer.current = null;
     setStep(n);
     say('');
     replay((v) => v + 1);
@@ -206,6 +208,10 @@ export default function CatStudio({ back }: { back: () => void }) {
             aria-label="再看一次"
             className="text-lg"
             onClick={() => {
+              if (message) {
+                speak(message);
+                return;
+              }
               logPlay('画室', 'help');
               replay((v) => v + 1);
             }}
@@ -250,6 +256,9 @@ export default function CatStudio({ back }: { back: () => void }) {
                     ? [...prev.slice(0, -1), { ...prev.at(-1)!, d: prev.at(-1)!.d + 'L' + p }]
                     : prev,
                 );
+              }}
+              onPointerCancel={(e) => {
+                if (pointer.current === e.pointerId) pointer.current = null;
               }}
               onLostPointerCapture={(e) => {
                 if (pointer.current === e.pointerId) pointer.current = null;

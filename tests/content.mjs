@@ -7,6 +7,14 @@ for (const [prompt, a, others, why] of [...magic, ...patterns, ...places]) {
   assert.ok(prompt && a && why && others.length);
   assert.equal(new Set([a, ...others]).size, 1 + others.length, prompt);
 }
+for (const [prompt, answer, others] of magic) {
+  const char = prompt.match(/“(.)”/)?.[1];
+  if (char)
+    assert.deepEqual(
+      [answer, ...others].filter((x) => x.includes(char)),
+      [answer],
+    );
+}
 assert.equal(new Set(magic.map(([p, a]) => p + a)).size, magic.length);
 for (const { steps } of lessons) for (const [s, d] of steps) assert.ok(s && d.startsWith('M'));
 console.log({

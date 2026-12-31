@@ -71,7 +71,12 @@ export function World() {
           </span>
         ))}
         {art && (
-          <svg className="absolute w-24 bottom-4 left-4 bg-white rounded-full" viewBox="0 0 400 320">
+          <svg
+            role="img"
+            aria-label="我的画"
+            className="absolute w-24 bottom-4 left-4 bg-white rounded-xl animate-float"
+            viewBox="0 0 400 320"
+          >
             <Art lines={art} />
           </svg>
         )}

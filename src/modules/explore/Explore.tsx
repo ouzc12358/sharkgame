@@ -61,11 +61,15 @@ const tile = 'bg-white rounded-3xl p-4 shadow-[0_6px_0_#7dd3fc] active:translate
 const action = 'bg-amber-300 rounded-full py-4 px-8 text-2xl shadow-md';
 
 function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => void; index: number }) {
-  const [prompt, answer, others, why, clue, icon] = bank[game][index % bank[game].length];
+  const deck = bank[game];
+  // Coprime strides vary the subjects instead of showing all four directions in sequence.
+  const stride = game === 'place' ? 29 : game === 'pattern' ? 37 : 1;
+  const [prompt, answer, others, why, clue, icon] = deck[(index * stride) % deck.length];
   const [tries, retry] = useState(0);
   const [help, show] = useState(false);
   const strategy = clue || (game === 'sound' ? '学一学这个声音：' + prompt : '先排除一个，再比较剩下的');
   const [choices] = useState(() => shuffle([answer, ...others]));
+  const [more, setMore] = useState(false);
   const [hint, setHint] = useState('');
   const [done, finish] = useState(false);
   const voice =
@@ -100,7 +104,7 @@ function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => vo
                 complete(games[game], index);
                 finish(true);
                 playSound('end');
-                speak((tries ? '你换了个办法！' : '') + why);
+                speak((tries ? '你又试了一次！' : '') + why);
               } else {
                 setHint(c);
                 retry((n) => n + 1);
@@ -120,6 +124,17 @@ function Puzzle({ game, next, index }: { game: keyof typeof bank; next: () => vo
         <>
           {icon && <div className="text-7xl animate-bounce-gentle">{icon}</div>}
           <p className="text-2xl">{why}</p>
+          {game === 'join' && (
+            <button
+              className={tile}
+              onClick={() => {
+                setMore(true);
+                speak(why + '。你能用它讲个小故事吗？');
+              }}
+            >
+              {more ? '讲给小鲨鱼听' : '我当小老师'}
+            </button>
+          )}
           <button onClick={next} className={action}>
             再来一个
           </button>
@@ -263,7 +278,10 @@ function Memory({ mode, again, size }: { mode: string; again: () => void; size: 
           const owner = cat ? '猫' : '我';
           claim({ ...won, [a]: owner, [b]: owner });
           playSound('end');
-        } else count((n) => n + 1);
+        } else {
+          if (!cat) logPlay(games.match, 'retry');
+          count((n) => n + 1);
+        }
         flip([]);
         if (!solo) pass(!cat);
       } else if (cat) {
