@@ -115,8 +115,12 @@ const renderAccessory = (id: SharkAccessoryId | 'none') => {
     case 'sneakers':
       return (
         <g transform="translate(78, 142)">
-          <rect x="-4" y="0" width="24" height="8" rx="4" fill="#f8fafc" stroke="#1e293b" strokeWidth="2" />
-          <rect x="28" y="-4" width="24" height="8" rx="4" fill="#f8fafc" stroke="#1e293b" strokeWidth="2" />
+          {[0,31].map(x=><g key={x} transform={`translate(${x},${x?-3:0})`}>
+            <path d="M-6 4Q-6 0 1 0L7-7L14-4L19-6L20 6H-6Z" fill="#0284c7" stroke="#0c4a6e" strokeWidth="1.6"/>
+            <path d="M-6 4H20V8H-5Z" fill="white" stroke="#075985"/>
+            <path d="M4 -2l5 3M7 -5l5 3" stroke="white" strokeWidth="1.6"/>
+            <path d="M12 1l6-3" stroke="#fde047" strokeWidth="2"/>
+          </g>)}
         </g>
       );
     case 'flippers':

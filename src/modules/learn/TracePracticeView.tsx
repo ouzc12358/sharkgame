@@ -213,6 +213,12 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     };
   }, [item, isShapeChallenge, isLetterChallenge, skipDemo]);
 
+  const [demoId,repeat]=useState(0);
+  const activePath=useMemo(()=>splitPathStrokes(item.svgPath)[activeStrokeIndex],[item.svgPath,activeStrokeIndex]);
+  const motion=useRef<SVGAnimateMotionElement>(null);
+  useEffect(()=>{
+    motion.current?.beginElement();
+  },[demoId,activeStrokeIndex,item.svgPath,helped,currentStroke.length===0]);
   const handleReplay = () => {
     activePointerIdRef.current = null;
     isDragging.current = false;
@@ -223,8 +229,8 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
     setNextGuideIndex(0);
     setReturnBubble(null);
     setHelperMessage('跟着蓝泡泡，接着这一笔');
-    setIsDemonstrating(false);
-    speak('我来带路，跟着蓝泡泡走');
+    setIsDemonstrating(false);repeat(n=>n+1);
+    speak('看小金球，从这里起笔');
   };
 
   const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
@@ -370,7 +376,7 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
             {difficultyMode === 'guide' ? '引导模式' : difficultyMode === 'practice' ? '练习模式' : '挑战模式'}
           </span>
           <button onClick={handleReplay} className="bg-white/20 p-3 rounded-full text-white text-2xl active:scale-95">
-            帮帮我
+            示范这一笔
           </button>
         </div>
       </div>
@@ -474,16 +480,6 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
                   />
                 )}
 
-                {isDemonstrating && hasValidPath && (
-                  <>
-                    <circle r="8" fill="#fbbf24" stroke="white" strokeWidth="2" filter="url(#glow)">
-                      <animateMotion dur="3s" fill="freeze" calcMode="linear">
-                        <mpath href="#tracePath" />
-                      </animateMotion>
-                    </circle>
-                  </>
-                )}
-
                 {strokes.map((stroke, index) => (
                   <polyline
                     key={index}
@@ -504,8 +500,14 @@ const TracePracticeView: React.FC<TracePracticeViewProps> = ({
                   strokeLinejoin="round"
                 />
 
-                {!isDemonstrating &&
-                  hasValidPath &&
+                {hasValidPath && !currentStroke.length && strokes.length<expectedStrokeCount && (isDemonstrating||difficultyMode==='guide') &&
+                  <svg key={activeStrokeIndex+'-'+demoId} x={viewBoxBounds.minX} y={viewBoxBounds.minY} width={viewBoxBounds.width} height={viewBoxBounds.height} viewBox={item.viewBox} pointerEvents="none">
+                    <path d={activePath} stroke="#38bdf8" strokeWidth={guideStrokeWidth*.64} opacity=".36" fill="none" strokeLinecap="round"/>
+                    <circle r={3*unitScale} fill="#ffa51e" stroke="white" strokeWidth="1">
+                      <animateMotion ref={motion} path={activePath} dur="2.1s" repeatCount="indefinite" calcMode="paced"/>
+                    </circle>
+                  </svg>}
+                {hasValidPath &&
                   orderedGuides.map((guide, index) => {
                     const isActive = index === activeStrokeIndex;
                     if (!isActive || strokes.length === expectedStrokeCount) return null;

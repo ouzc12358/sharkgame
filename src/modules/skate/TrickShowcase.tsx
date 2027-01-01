@@ -22,6 +22,7 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
   onClose,
 }) => {
   const [choice, guess] = React.useState('');
+  const [slow,slowDown]=React.useState(false);
   const jumps = trick.animation.keyframes.some((f) => f.y < -25);
   const hint =
     choice === ''
@@ -30,7 +31,7 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
         ? '你看出来了！'
         : '看看滑板离地面有多远';
   React.useEffect(() => {
-    guess('');
+    guess('');slowDown(false);
   }, [trick, isOpen]);
   const keyframes = useMemo(() => {
     const steps = trick.animation.keyframes;
@@ -66,6 +67,7 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
           </button>
         </div>
 
+        <button className="float-right rounded-full bg-amber-200 px-4 py-3 font-bold" onClick={()=>slowDown(!slow)}>{slow?'正常速度':'慢动作'}</button>
         <p className="text-base font-bold text-gray-600 mb-4">{trick.prompt}</p>
         <div className="flex flex-wrap gap-2 items-center font-black mb-3">
           {hint}
@@ -89,7 +91,7 @@ const TrickShowcase: React.FC<TrickShowcaseProps> = ({
           <div className="absolute bottom-[42px] left-0 right-0 flex justify-center">
             <div
               style={{
-                animation: `${animationName} ${trick.animation.durationMs}ms ease-in-out infinite`,
+                animation: `${animationName} ${trick.animation.durationMs*(slow?2:1)}ms ease-in-out infinite`,
               }}
               className="relative"
             >

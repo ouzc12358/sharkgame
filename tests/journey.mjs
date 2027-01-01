@@ -48,6 +48,7 @@ try {
   await p.getByText('写字乐园').waitFor();
   await p.screenshot({ path: '/tmp/home-shark.png' });
   await click('动物画室');
+  await click('小猫');
   await draw([
     [
       [450, 320],
@@ -87,7 +88,18 @@ try {
   await click('大写');
   const a = await strokes();
   assert.equal(a.length, 3);
-  await draw([a[0], a[1].slice(0, 5)]);
+  const paths = await p.locator('#tracePath').evaluate((el) =>
+    el
+      .getAttribute('d')
+      .match(/[Mm][^Mm]*/g)
+      .map((d) => d.trim()),
+  );
+  const guide = p.locator('animateMotion[path]').first();
+  assert.equal(await guide.getAttribute('path'), paths[0]);
+  await draw([a[0]]);
+  await click('示范这一笔');
+  assert.equal(await guide.getAttribute('path'), paths[1]);
+  await draw([a[1].slice(0, 5)]);
   assert.equal((await state('metrics')).attempts['letter:A'], undefined);
   await draw(a.slice(1));
   await p.waitForTimeout(650);

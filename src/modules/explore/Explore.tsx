@@ -1,3 +1,4 @@
+import { Directions } from './Directions';
 import { World, Trail } from './World';
 import React, { useEffect, useState } from 'react';
 import { speak, playSound } from '../../logic/audio';
@@ -353,6 +354,7 @@ export default function Explore({ game, back }: { game: Game; back: () => void }
     logPlay(games[game], 'try');
   }, [game]);
   const [round, set] = useState(() => position(games[game]));
+  const [classic, classicMode] = useState(false);
   const [size, resize] = useState(4);
   const [mode, select] = useState('');
   const next = () => set((r) => r + 1);
@@ -363,9 +365,19 @@ export default function Explore({ game, back }: { game: Game; back: () => void }
           返回
         </button>
         <h1 className="mx-auto text-3xl">{games[game]}</h1>
+        {game === 'place' && (
+          <button className={tile} onClick={() => classicMode(!classic)}>
+            {classic ? '互动方位' : '经典看图'}
+          </button>
+        )}
       </header>
-      <div key={round} className="flex flex-col gap-8 items-center justify-center min-h-[78dvh] py-6">
-        {game === 'world' ? (
+      <div
+        key={game === 'place' && !classic ? 'directions' : round}
+        className="flex flex-col gap-8 items-center justify-center min-h-[78dvh] py-6"
+      >
+        {game === 'place' && !classic ? (
+          <Directions round={round} next={next} />
+        ) : game === 'world' ? (
           <World />
         ) : game === 'trail' ? (
           <Trail />
